@@ -1,10 +1,13 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import Link from "next/link";
 import { desc, asc } from "drizzle-orm";
 import { ArrowLeft } from "lucide-react";
 import { db, schema } from "@/lib/db";
 import { Button } from "@/components/ui/button";
 import { TemplateForm } from "@/components/onboarding/template-form";
+import { resolveCrudPermissions } from "@/lib/permissions/page-guards";
+import { getCurrentUser } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
@@ -14,6 +17,10 @@ export const metadata: Metadata = {
 };
 
 export default async function NewTemplatePage() {
+  const actor = await getCurrentUser();
+  if (!actor) notFound();
+  const perms = await resolveCrudPermissions(actor, "onboarding_templates");
+  if (!perms.canCreate) notFound();
   const [departments, trainings] = await Promise.all([
     db
       .select({ id: schema.departments.id, name: schema.departments.name })

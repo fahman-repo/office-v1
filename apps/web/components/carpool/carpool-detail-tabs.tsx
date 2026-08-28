@@ -61,6 +61,7 @@ export type CarpoolDetail = {
   opsName: string | null;
   currentUserIsManager: boolean;
   currentUserIsOps: boolean;
+  canUpdate: boolean;
   availableCars: { id: string; label: string }[];
   availableDrivers: { id: string; label: string }[];
 };
@@ -239,7 +240,11 @@ export function CarpoolDetailTabs({ request }: { request: CarpoolDetail }) {
                   : "rejected"
                 : "pending"
             }
-            canAct={isPendingManager && request.currentUserIsManager}
+            canAct={
+              request.canUpdate &&
+              isPendingManager &&
+              request.currentUserIsManager
+            }
             onApprove={() =>
               setDecision({ step: "manager", verdict: "approved" })
             }
@@ -263,7 +268,9 @@ export function CarpoolDetailTabs({ request }: { request: CarpoolDetail }) {
                   : "rejected"
                 : "pending"
             }
-            canAct={isPendingOps && request.currentUserIsOps}
+            canAct={
+              request.canUpdate && isPendingOps && request.currentUserIsOps
+            }
             onApprove={() =>
               setDecision({ step: "ops", verdict: "approved" })
             }
@@ -326,7 +333,9 @@ export function CarpoolDetailTabs({ request }: { request: CarpoolDetail }) {
                   )}
                 </>
               )}
-              {(isApproved || isDispatched) && request.currentUserIsOps && (
+              {request.canUpdate &&
+                (isApproved || isDispatched) &&
+                request.currentUserIsOps && (
                 <div className="flex flex-wrap gap-2 pt-2">
                   {isApproved && (
                     <Button onClick={() => setDispatchOpen(true)}>
@@ -344,7 +353,7 @@ export function CarpoolDetailTabs({ request }: { request: CarpoolDetail }) {
               )}
             </CardContent>
           </Card>
-          {isPendingOps && request.currentUserIsOps && (
+          {request.canUpdate && isPendingOps && request.currentUserIsOps && (
             <Card>
               <CardContent className="flex items-center gap-2 pt-4 text-sm text-muted-foreground">
                 <UserCog aria-hidden="true" className="size-4" />

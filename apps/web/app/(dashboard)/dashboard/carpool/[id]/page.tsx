@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
 import { db, schema } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
+import { getEffectivePermissions } from "@/lib/permissions/guards";
 import { getAvailableCars, getAvailableDrivers, isOpsApprover } from "@/lib/carpool";
 import { CarpoolDetailTabs } from "@/components/carpool/carpool-detail-tabs";
 import { CarpoolStatusBadge } from "@/components/carpool/carpool-status-badge";
@@ -90,8 +91,16 @@ export default async function CarpoolDetailPage({
 
   const request = rows[0]!;
   const me = await getCurrentUser();
+  if (!me) {
+    notFound();
+  }
+  const permissions = await getEffectivePermissions(me);
+  if (!permissions.has("carpool_requests.view")) {
+    notFound();
+  }
+  const canUpdate = permissions.has("carpool_requests.update");
 
-  const isAdmin = me?.id === "admin";
+  const isAdmin = me.role === "admin";
   const currentUserIsManager =
     isAdmin ||
     (request.requesterManagerId != null && me?.id === request.requesterManagerId);
@@ -173,6 +182,7 @@ export default async function CarpoolDetailPage({
           opsName: request.opsName,
           currentUserIsManager,
           currentUserIsOps,
+          canUpdate,
           availableCars: availableCars.map((c) => ({
             id: c.id,
             label: `${c.plateNumber} — ${c.name} (${c.capacity} seats)`,

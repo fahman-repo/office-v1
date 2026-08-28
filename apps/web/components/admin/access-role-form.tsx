@@ -83,7 +83,7 @@ export function AccessRoleForm({
           id="ar-name"
           name="name"
           defaultValue={initial?.name}
-          disabled={initial?.isSystem}
+          readOnly={initial?.isSystem}
           required
         />
       </div>

@@ -5,6 +5,7 @@ import { db, schema } from "@/lib/db";
 import { eq, sql, desc } from "drizzle-orm";
 import { getCurrentUser } from "@/lib/session";
 import { canView } from "@/lib/api-guard";
+import { resolveAdminOnly } from "@/lib/permissions/page-guards";
 import { PageHeader } from "@/components/page-header";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { Button } from "@/components/ui/button";
@@ -32,6 +33,7 @@ export default async function UsersPage() {
   if (!user || !(await canView(user, "users"))) {
     notFound();
   }
+  const perms = await resolveAdminOnly(user, "users");
 
   const [rows, permissionRoles, totals] = await Promise.all([
     db
@@ -83,29 +85,31 @@ export default async function UsersPage() {
         title="Users"
         description="Manage user accounts, their roles, and access levels."
         action={
-          <Sheet>
-            <SheetTrigger asChild>
-              <Button>
-                <Plus aria-hidden="true" className="size-4" />
-                Add user
-              </Button>
-            </SheetTrigger>
-            <SheetContent className="w-full overflow-y-auto sm:max-w-xl">
-              <SheetHeader>
-                <SheetTitle>New user</SheetTitle>
-                <SheetDescription>
-                  Create an account. The user will sign in with the temporary
-                  password below.
-                </SheetDescription>
-              </SheetHeader>
-              <div className="mt-4">
-                <UserForm
-                  mode="create"
-                  roles={permissionRoles.map((r) => ({ id: r.id, name: r.name }))}
-                />
-              </div>
-            </SheetContent>
-          </Sheet>
+          perms.canCreate ? (
+            <Sheet>
+              <SheetTrigger asChild>
+                <Button>
+                  <Plus aria-hidden="true" className="size-4" />
+                  Add user
+                </Button>
+              </SheetTrigger>
+              <SheetContent className="w-full overflow-y-auto sm:max-w-xl">
+                <SheetHeader>
+                  <SheetTitle>New user</SheetTitle>
+                  <SheetDescription>
+                    Create an account. The user will sign in with the temporary
+                    password below.
+                  </SheetDescription>
+                </SheetHeader>
+                <div className="mt-4">
+                  <UserForm
+                    mode="create"
+                    roles={permissionRoles.map((r) => ({ id: r.id, name: r.name }))}
+                  />
+                </div>
+              </SheetContent>
+            </Sheet>
+          ) : null
         }
       />
 
@@ -123,6 +127,8 @@ export default async function UsersPage() {
       <UsersDataTable
         rows={data}
         roles={permissionRoles.map((r) => ({ id: r.id, name: r.name }))}
+        canUpdate={perms.canUpdate}
+        canDelete={perms.canDelete}
       />
     </div>
   );

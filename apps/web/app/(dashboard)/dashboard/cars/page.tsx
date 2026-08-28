@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { Plus, Car, Wrench, CheckCircle2 } from "lucide-react";
 import { db, schema } from "@/lib/db";
 import { asc, sql } from "drizzle-orm";
-import { DataTable } from "@/components/data-table/data-table";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { Button } from "@/components/ui/button";
 import {
@@ -14,10 +13,12 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import {
-  carsColumns,
   type CarRow,
 } from "@/components/data-table/columns/cars-columns";
 import { CarForm } from "@/components/carpool/car-form";
+import { resolveAdminOnly } from "@/lib/permissions/page-guards";
+import { getCurrentUser } from "@/lib/session";
+import { CarsDataTable } from "@/components/cars/cars-data-table";
 
 export const dynamic = "force-dynamic";
 
@@ -28,6 +29,9 @@ export const metadata: Metadata = {
 };
 
 export default async function CarsPage() {
+  const actor = await getCurrentUser();
+  if (!actor) throw new Error("Unauthenticated");
+  const perms = await resolveAdminOnly(actor, "cars");
   const [rows, totals] = await Promise.all([
     db
       .select()
@@ -66,25 +70,27 @@ export default async function CarsPage() {
             them for maintenance when needed.
           </p>
         </div>
-        <Sheet>
-          <SheetTrigger asChild>
-            <Button>
-              <Plus aria-hidden="true" className="size-4" />
-              Add car
-            </Button>
-          </SheetTrigger>
-          <SheetContent className="w-full sm:max-w-xl overflow-y-auto">
-            <SheetHeader>
-              <SheetTitle>Add a car</SheetTitle>
-              <SheetDescription>
-                Register a new office vehicle. It becomes available for dispatch once added.
-              </SheetDescription>
-            </SheetHeader>
-            <div className="mt-4">
-              <CarForm mode="create" />
-            </div>
-          </SheetContent>
-        </Sheet>
+        {perms.canCreate && (
+          <Sheet>
+            <SheetTrigger asChild>
+              <Button>
+                <Plus aria-hidden="true" className="size-4" />
+                Add car
+              </Button>
+            </SheetTrigger>
+            <SheetContent className="w-full sm:max-w-xl overflow-y-auto">
+              <SheetHeader>
+                <SheetTitle>Add a car</SheetTitle>
+                <SheetDescription>
+                  Register a new office vehicle. It becomes available for dispatch once added.
+                </SheetDescription>
+              </SheetHeader>
+              <div className="mt-4">
+                <CarForm mode="create" />
+              </div>
+            </SheetContent>
+          </Sheet>
+        )}
       </div>
 
       <div className="stagger grid gap-3 sm:gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -114,24 +120,10 @@ export default async function CarsPage() {
         />
       </div>
 
-      <DataTable
-        columns={carsColumns}
-        data={data}
-        searchKey="plateNumber"
-        searchPlaceholder="Search by plate, name, or model…"
-        caption="Office car registry with plate, capacity, fuel, and current status."
-        columnLabels={{
-          plateNumber: "Plate",
-          name: "Name",
-          capacity: "Capacity",
-          fuelType: "Fuel",
-          status: "Status",
-          actions: "Actions",
-        }}
-        emptyState={{
-          title: "No cars registered yet",
-          description: "Add your first office car to start dispatching.",
-        }}
+      <CarsDataTable
+        rows={data}
+        canUpdate={perms.canUpdate}
+        canDelete={perms.canDelete}
       />
     </div>
   );

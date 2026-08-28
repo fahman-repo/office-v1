@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { Plus, Landmark, Clock, CheckCircle2, TrendingUp } from "lucide-react";
 import { db, schema } from "@/lib/db";
 import { sql } from "drizzle-orm";
-import { DataTable } from "@/components/data-table/data-table";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { Button } from "@/components/ui/button";
 import {
@@ -14,13 +13,14 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import {
-  loanColumns,
   type EmployeeLoanRow,
 } from "@/components/data-table/columns/loan-columns";
 import { LoanForm } from "@/components/hris/loan-form";
 import { listLoans } from "@/lib/loans/queries";
 import { getCurrentUser } from "@/lib/session";
 import { formatCurrency } from "@/lib/format";
+import { resolveCrudPermissions } from "@/lib/permissions/page-guards";
+import { LoansDataTable } from "@/components/hris/loans-data-table";
 
 export const dynamic = "force-dynamic";
 
@@ -32,6 +32,8 @@ export const metadata: Metadata = {
 
 export default async function LoansPage() {
   const actor = await getCurrentUser();
+  if (!actor) throw new Error("Unauthenticated");
+  const perms = await resolveCrudPermissions(actor, "loans");
   const [loans, employees] = await Promise.all([
     listLoans({}, actor),
     db
@@ -72,32 +74,34 @@ export default async function LoansPage() {
             Create and approve employee loans. Direct manager first, then HR ops. Repaid via monthly installments.
           </p>
         </div>
-        <Sheet>
-          <SheetTrigger asChild>
-            <Button>
-              <Plus aria-hidden="true" className="size-4" />
-              New loan
-            </Button>
-          </SheetTrigger>
-          <SheetContent className="w-full sm:max-w-xl overflow-y-auto">
-            <SheetHeader>
-              <SheetTitle>New employee loan</SheetTitle>
-              <SheetDescription>
-                Create the loan for an employee. It is submitted immediately for
-                their direct manager, then HR ops, before installments start.
-              </SheetDescription>
-            </SheetHeader>
-            <div className="mt-4">
-              <LoanForm
-                employeeOptions={employees.map((e) => ({
-                  id: e.id,
-                  name: e.name,
-                  email: e.email,
-                }))}
-              />
-            </div>
-          </SheetContent>
-        </Sheet>
+        {perms.canCreate && (
+          <Sheet>
+            <SheetTrigger asChild>
+              <Button>
+                <Plus aria-hidden="true" className="size-4" />
+                New loan
+              </Button>
+            </SheetTrigger>
+            <SheetContent className="w-full sm:max-w-xl overflow-y-auto">
+              <SheetHeader>
+                <SheetTitle>New employee loan</SheetTitle>
+                <SheetDescription>
+                  Create the loan for an employee. It is submitted immediately for
+                  their direct manager, then HR ops, before installments start.
+                </SheetDescription>
+              </SheetHeader>
+              <div className="mt-4">
+                <LoanForm
+                  employeeOptions={employees.map((e) => ({
+                    id: e.id,
+                    name: e.name,
+                    email: e.email,
+                  }))}
+                />
+              </div>
+            </SheetContent>
+          </Sheet>
+        )}
       </div>
 
       <div className="stagger grid gap-3 sm:gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -127,26 +131,10 @@ export default async function LoansPage() {
         />
       </div>
 
-      <DataTable
-        columns={loanColumns}
-        data={data}
-        searchKey="purpose"
-        searchPlaceholder="Search by purpose or employee…"
-        caption="Employee loans with principal, balance, installment and approval status."
-        columnLabels={{
-          employee: "Employee",
-          purpose: "Purpose",
-          principalAmount: "Principal",
-          balance: "Balance",
-          installmentAmount: "Installment",
-          status: "Status",
-          managerName: "Manager",
-          actions: "Actions",
-        }}
-        emptyState={{
-          title: "No loans yet",
-          description: "Create the first employee loan to see it appear here.",
-        }}
+      <LoansDataTable
+        rows={data}
+        canUpdate={perms.canUpdate}
+        canDelete={perms.canDelete}
       />
     </div>
   );

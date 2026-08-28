@@ -1,14 +1,16 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Plus, Users, HeartPulse, Activity } from "lucide-react";
 import { db, schema } from "@/lib/db";
 import { desc, sql, eq } from "drizzle-orm";
-import { DataTable } from "@/components/data-table/data-table";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { Button } from "@/components/ui/button";
 import {
-  benefitEnrollmentColumns,
   type BenefitEnrollmentRow,
 } from "@/components/data-table/columns/benefit-enrollments-columns";
+import { resolveCrudPermissions } from "@/lib/permissions/page-guards";
+import { getCurrentUser } from "@/lib/session";
+import { BenefitEnrollmentsDataTable } from "@/components/benefits/benefit-enrollments-data-table";
 
 export const dynamic = "force-dynamic";
 
@@ -18,6 +20,9 @@ export const metadata: Metadata = {
 };
 
 export default async function EnrollmentsPage() {
+  const actor = await getCurrentUser();
+  if (!actor) throw new Error("Unauthenticated");
+  const perms = await resolveCrudPermissions(actor, "benefits_enrollments");
   const rows = await db
     .select({
       id: schema.benefitEnrollments.id,
@@ -83,12 +88,14 @@ export default async function EnrollmentsPage() {
             Employees currently enrolled in a benefit plan.
           </p>
         </div>
-        <Button asChild>
-          <a href="/dashboard/benefits/enrollments/new">
-            <Plus aria-hidden="true" className="size-4" />
-            Enroll employee
-          </a>
-        </Button>
+        {perms.canCreate && (
+          <Button asChild>
+            <Link href="/dashboard/benefits/enrollments/new">
+              <Plus aria-hidden="true" className="size-4" />
+              Enroll employee
+            </Link>
+          </Button>
+        )}
       </div>
 
       <div className="stagger grid gap-3 sm:gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -112,24 +119,7 @@ export default async function EnrollmentsPage() {
         />
       </div>
 
-      <DataTable
-        columns={benefitEnrollmentColumns}
-        data={data}
-        searchKey="employee"
-        searchPlaceholder="Search by employee or plan…"
-        caption="Benefit enrollments with employee, plan, tier, premium, and status."
-        columnLabels={{
-          employee: "Employee",
-          plan: "Plan",
-          premium: "Premium",
-          coverage: "Coverage",
-          status: "Status",
-        }}
-        emptyState={{
-          title: "No enrollments yet",
-          description: "Enroll an employee in a plan to get started.",
-        }}
-      />
+      <BenefitEnrollmentsDataTable rows={data} />
     </div>
   );
 }

@@ -11,6 +11,7 @@ import { Plus } from "lucide-react";
 import { db, schema } from "@/lib/db";
 import { getCurrentEmployee, getCurrentUser } from "@/lib/session";
 import { isAdmin } from "@/lib/time-off/permissions";
+import { resolveCrudPermissions } from "@/lib/permissions/page-guards";
 import { DataTable } from "@/components/data-table/data-table";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { Button } from "@/components/ui/button";
@@ -43,7 +44,9 @@ export const metadata: Metadata = {
 
 export default async function MyTimeOffPage() {
   const actor = await getCurrentUser();
+  if (!actor) throw new Error("Unauthenticated");
   const me = await getCurrentEmployee(actor);
+  const perms = await resolveCrudPermissions(actor, "time_off");
 
   // Admin is not linked to an employee row by default; we still want them
   // to see the page with a friendly empty state.
@@ -175,44 +178,48 @@ export default async function MyTimeOffPage() {
           </p>
         </div>
         <div className="flex gap-2">
-          <Sheet>
-            <SheetTrigger asChild>
-              <Button variant="outline">
-                <Plus aria-hidden="true" className="size-4" />
-                New permit
-              </Button>
-            </SheetTrigger>
-            <SheetContent className="w-full sm:max-w-xl overflow-y-auto">
-              <SheetHeader>
-                <SheetTitle>New permit</SheetTitle>
-                <SheetDescription>
-                  Short absences go to your direct manager first.
-                </SheetDescription>
-              </SheetHeader>
-              <div className="mt-4">
-                <PermitForm />
-              </div>
-            </SheetContent>
-          </Sheet>
-          <Sheet>
-            <SheetTrigger asChild>
-              <Button>
-                <CalendarRange aria-hidden="true" className="size-4" />
-                Request leave
-              </Button>
-            </SheetTrigger>
-            <SheetContent className="w-full sm:max-w-xl overflow-y-auto">
-              <SheetHeader>
-                <SheetTitle>Request leave</SheetTitle>
-                <SheetDescription>
-                  Multi-day time-off. Manager and HR both sign off.
-                </SheetDescription>
-              </SheetHeader>
-              <div className="mt-4">
-                <LeaveForm remaining={remaining} />
-              </div>
-            </SheetContent>
-          </Sheet>
+          {perms.canCreate && (
+            <>
+              <Sheet>
+                <SheetTrigger asChild>
+                  <Button variant="outline">
+                    <Plus aria-hidden="true" className="size-4" />
+                    New permit
+                  </Button>
+                </SheetTrigger>
+                <SheetContent className="w-full sm:max-w-xl overflow-y-auto">
+                  <SheetHeader>
+                    <SheetTitle>New permit</SheetTitle>
+                    <SheetDescription>
+                      Short absences go to your direct manager first.
+                    </SheetDescription>
+                  </SheetHeader>
+                  <div className="mt-4">
+                    <PermitForm />
+                  </div>
+                </SheetContent>
+              </Sheet>
+              <Sheet>
+                <SheetTrigger asChild>
+                  <Button>
+                    <CalendarRange aria-hidden="true" className="size-4" />
+                    Request leave
+                  </Button>
+                </SheetTrigger>
+                <SheetContent className="w-full sm:max-w-xl overflow-y-auto">
+                  <SheetHeader>
+                    <SheetTitle>Request leave</SheetTitle>
+                    <SheetDescription>
+                      Multi-day time-off. Manager and HR both sign off.
+                    </SheetDescription>
+                  </SheetHeader>
+                  <div className="mt-4">
+                    <LeaveForm remaining={remaining} />
+                  </div>
+                </SheetContent>
+              </Sheet>
+            </>
+          )}
         </div>
       </div>
 

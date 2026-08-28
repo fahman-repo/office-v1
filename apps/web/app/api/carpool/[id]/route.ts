@@ -436,7 +436,7 @@ export async function DELETE(
 ) {
   let user;
   try { user = await requireUser(); } catch (res) { return res as Response; }
-  try { await requirePermission(user, "carpool_requests", "update"); } catch (res) { return res as Response; }
+  try { await requirePermission(user, "carpool_requests", "delete"); } catch (res) { return res as Response; }
   const { id } = await params;
   const existing = await db
     .select()

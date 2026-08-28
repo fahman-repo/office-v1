@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import { db, schema } from "@/lib/db";
 import { desc } from "drizzle-orm";
-import { DataTable } from "@/components/data-table/data-table";
 import {
-  customerColumns,
   type CustomerRow,
 } from "@/components/data-table/columns/customers-columns";
+import { resolveAdminOnly } from "@/lib/permissions/page-guards";
+import { getCurrentUser } from "@/lib/session";
+import { CustomersDataTable } from "@/components/admin/customers-data-table";
 
 export const dynamic = "force-dynamic";
 
@@ -15,6 +16,9 @@ export const metadata: Metadata = {
 };
 
 export default async function CustomersPage() {
+  const actor = await getCurrentUser();
+  if (!actor) throw new Error("Unauthenticated");
+  const perms = await resolveAdminOnly(actor, "customers");
   const rows = await db
     .select()
     .from(schema.customers)
@@ -42,24 +46,10 @@ export default async function CustomersPage() {
           Manage your customer accounts and view their activity.
         </p>
       </div>
-      <DataTable
-        columns={customerColumns}
-        data={data}
-        searchKey="name"
-        searchPlaceholder="Search customers…"
-        caption="Customer accounts with name, email, status, and join date."
-        columnLabels={{
-          name: "Name",
-          email: "Email",
-          status: "Status",
-          createdAt: "Joined",
-          actions: "Actions",
-        }}
-        emptyState={{
-          title: "No customers yet",
-          description:
-            "When a customer signs up or is added, they will show up here.",
-        }}
+      <CustomersDataTable
+        rows={data}
+        canUpdate={perms.canUpdate}
+        canDelete={perms.canDelete}
       />
     </div>
   );

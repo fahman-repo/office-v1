@@ -155,7 +155,14 @@ async function deleteRequest(id: string, summary: string) {
   }
 }
 
-export const carpoolColumns: ColumnDef<CarpoolRow>[] = [
+export function createCarpoolColumns({
+  canUpdate,
+  canDelete,
+}: {
+  canUpdate: boolean;
+  canDelete: boolean;
+}): ColumnDef<CarpoolRow>[] {
+  return [
   {
     id: "requester",
     header: "Requester",
@@ -288,13 +295,13 @@ export const carpoolColumns: ColumnDef<CarpoolRow>[] = [
                 View details
               </Link>
             </DropdownMenuItem>
-            {cancellable && (
+            {canUpdate && cancellable && (
               <DropdownMenuItem onClick={() => cancelRequest(r.id, summary)}>
                 <Ban aria-hidden="true" className="size-3.5" />
                 Cancel request
               </DropdownMenuItem>
             )}
-            {(isDraft || isTerminal) && (
+            {canDelete && (isDraft || isTerminal) && (
               <>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
@@ -312,3 +319,4 @@ export const carpoolColumns: ColumnDef<CarpoolRow>[] = [
     },
   },
 ];
+}

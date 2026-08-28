@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import { db, schema } from "@/lib/db";
 import { desc, eq } from "drizzle-orm";
-import { DataTable } from "@/components/data-table/data-table";
 import {
-  orderColumns,
   type OrderRow,
 } from "@/components/data-table/columns/orders-columns";
+import { resolveAdminOnly } from "@/lib/permissions/page-guards";
+import { getCurrentUser } from "@/lib/session";
+import { OrdersDataTable } from "@/components/admin/orders-data-table";
 
 export const dynamic = "force-dynamic";
 
@@ -15,6 +16,9 @@ export const metadata: Metadata = {
 };
 
 export default async function OrdersPage() {
+  const actor = await getCurrentUser();
+  if (!actor) throw new Error("Unauthenticated");
+  const perms = await resolveAdminOnly(actor, "orders");
   const rows = await db
     .select({
       id: schema.orders.id,
@@ -53,27 +57,10 @@ export default async function OrdersPage() {
           Track and manage all customer orders.
         </p>
       </div>
-      <DataTable
-        columns={orderColumns}
-        data={data}
-        searchKey="customerName"
-        searchPlaceholder="Search by customer…"
-        caption="Customer orders with product, quantity, total, and status."
-        columnLabels={{
-          orderId: "Order",
-          customerName: "Customer",
-          productName: "Product",
-          quantity: "Qty",
-          total: "Total",
-          status: "Status",
-          createdAt: "Date",
-          actions: "Actions",
-        }}
-        emptyState={{
-          title: "No orders yet",
-          description:
-            "When a customer places an order, it will show up here.",
-        }}
+      <OrdersDataTable
+        rows={data}
+        canUpdate={perms.canUpdate}
+        canDelete={perms.canDelete}
       />
     </div>
   );

@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { Plus, Network, Building2 } from "lucide-react";
 import { db, schema } from "@/lib/db";
 import { sql } from "drizzle-orm";
-import { DataTable } from "@/components/data-table/data-table";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { Button } from "@/components/ui/button";
 import {
@@ -14,10 +13,12 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import {
-  departmentColumns,
   type DepartmentRow,
 } from "@/components/data-table/columns/departments-columns";
 import { DepartmentForm } from "@/components/hris/department-form";
+import { resolveAdminOnly } from "@/lib/permissions/page-guards";
+import { getCurrentUser } from "@/lib/session";
+import { DepartmentsDataTable } from "@/components/admin/departments-data-table";
 
 export const dynamic = "force-dynamic";
 
@@ -27,6 +28,9 @@ export const metadata: Metadata = {
 };
 
 export default async function DepartmentsPage() {
+  const actor = await getCurrentUser();
+  if (!actor) throw new Error("Unauthenticated");
+  const perms = await resolveAdminOnly(actor, "departments");
   const [rows, allDepts, totals, heads] = await Promise.all([
     db
       .select({
@@ -77,29 +81,31 @@ export default async function DepartmentsPage() {
             Group employees into departments and sub-teams. Department heads appear in profiles.
           </p>
         </div>
-        <Sheet>
-          <SheetTrigger asChild>
-            <Button>
-              <Plus aria-hidden="true" className="size-4" />
-              New department
-            </Button>
-          </SheetTrigger>
-          <SheetContent className="w-full sm:max-w-md overflow-y-auto">
-            <SheetHeader>
-              <SheetTitle>New department</SheetTitle>
-              <SheetDescription>
-                Create a department. You can assign a parent and a head later.
-              </SheetDescription>
-            </SheetHeader>
-            <div className="mt-4">
-              <DepartmentForm
-                departments={allDepts}
-                heads={heads}
-                mode="create"
-              />
-            </div>
-          </SheetContent>
-        </Sheet>
+        {perms.canCreate && (
+          <Sheet>
+            <SheetTrigger asChild>
+              <Button>
+                <Plus aria-hidden="true" className="size-4" />
+                New department
+              </Button>
+            </SheetTrigger>
+            <SheetContent className="w-full sm:max-w-md overflow-y-auto">
+              <SheetHeader>
+                <SheetTitle>New department</SheetTitle>
+                <SheetDescription>
+                  Create a department. You can assign a parent and a head later.
+                </SheetDescription>
+              </SheetHeader>
+              <div className="mt-4">
+                <DepartmentForm
+                  departments={allDepts}
+                  heads={heads}
+                  mode="create"
+                />
+              </div>
+            </SheetContent>
+          </Sheet>
+        )}
       </div>
 
       <div className="stagger grid gap-3 sm:gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -117,23 +123,10 @@ export default async function DepartmentsPage() {
         />
       </div>
 
-      <DataTable
-        columns={departmentColumns}
-        data={data}
-        searchKey="name"
-        searchPlaceholder="Search departments…"
-        caption="Departments with parent, head, and headcount."
-        columnLabels={{
-          name: "Department",
-          parentName: "Parent",
-          headName: "Head",
-          employeeCount: "Headcount",
-          actions: "Actions",
-        }}
-        emptyState={{
-          title: "No departments yet",
-          description: "Create your first department to start grouping employees.",
-        }}
+      <DepartmentsDataTable
+        rows={data}
+        canUpdate={perms.canUpdate}
+        canDelete={perms.canDelete}
       />
     </div>
   );

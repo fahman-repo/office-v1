@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { Plus, Plane, Clock, CheckCircle2, PlaneTakeoff } from "lucide-react";
 import { db, schema } from "@/lib/db";
 import { desc, eq, sql } from "drizzle-orm";
-import { DataTable } from "@/components/data-table/data-table";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { Button } from "@/components/ui/button";
 import {
@@ -14,10 +13,12 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import {
-  businessTripColumns,
   type BusinessTripRow,
 } from "@/components/data-table/columns/business-trips-columns";
 import { BusinessTripForm } from "@/components/hris/business-trip-form";
+import { resolveCrudPermissions } from "@/lib/permissions/page-guards";
+import { getCurrentUser } from "@/lib/session";
+import { BusinessTripsDataTable } from "@/components/business-trips/business-trips-data-table";
 
 export const dynamic = "force-dynamic";
 
@@ -28,6 +29,9 @@ export const metadata: Metadata = {
 };
 
 export default async function BusinessTripsPage() {
+  const actor = await getCurrentUser();
+  if (!actor) throw new Error("Unauthenticated");
+  const perms = await resolveCrudPermissions(actor, "business_trips");
   const [tripRows, employees] = await Promise.all([
     db
       .select({
@@ -106,32 +110,34 @@ export default async function BusinessTripsPage() {
             Submit and approve business trip requests. Direct manager first, then HR ops.
           </p>
         </div>
-        <Sheet>
-          <SheetTrigger asChild>
-            <Button>
-              <Plus aria-hidden="true" className="size-4" />
-              New trip request
-            </Button>
-          </SheetTrigger>
-          <SheetContent className="w-full sm:max-w-xl overflow-y-auto">
-            <SheetHeader>
-              <SheetTitle>New business trip</SheetTitle>
-              <SheetDescription>
-                Save as a draft, or submit for approval now. Once submitted, your
-                direct manager and HR ops will review.
-              </SheetDescription>
-            </SheetHeader>
-            <div className="mt-4">
-              <BusinessTripForm
-                requesterOptions={employees.map((e) => ({
-                  id: e.id,
-                  name: e.name,
-                  email: e.email,
-                }))}
-              />
-            </div>
-          </SheetContent>
-        </Sheet>
+        {perms.canCreate && (
+          <Sheet>
+            <SheetTrigger asChild>
+              <Button>
+                <Plus aria-hidden="true" className="size-4" />
+                New trip request
+              </Button>
+            </SheetTrigger>
+            <SheetContent className="w-full sm:max-w-xl overflow-y-auto">
+              <SheetHeader>
+                <SheetTitle>New business trip</SheetTitle>
+                <SheetDescription>
+                  Save as a draft, or submit for approval now. Once submitted, your
+                  direct manager and HR ops will review.
+                </SheetDescription>
+              </SheetHeader>
+              <div className="mt-4">
+                <BusinessTripForm
+                  requesterOptions={employees.map((e) => ({
+                    id: e.id,
+                    name: e.name,
+                    email: e.email,
+                  }))}
+                />
+              </div>
+            </SheetContent>
+          </Sheet>
+        )}
       </div>
 
       <div className="stagger grid gap-3 sm:gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -161,26 +167,10 @@ export default async function BusinessTripsPage() {
         />
       </div>
 
-      <DataTable
-        columns={businessTripColumns}
-        data={data}
-        searchKey="destination"
-        searchPlaceholder="Search by destination or purpose…"
-        caption="Business trip requests with destination, dates, budget, and approval status."
-        columnLabels={{
-          requester: "Requester",
-          destination: "Destination",
-          dates: "Dates",
-          estimatedBudget: "Budget",
-          status: "Status",
-          managerName: "Manager",
-          hrName: "HR",
-          actions: "Actions",
-        }}
-        emptyState={{
-          title: "No business trips yet",
-          description: "File the first request to see it appear here.",
-        }}
+      <BusinessTripsDataTable
+        rows={data}
+        canUpdate={perms.canUpdate}
+        canDelete={perms.canDelete}
       />
     </div>
   );

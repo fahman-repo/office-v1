@@ -2,11 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { desc, eq, sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
-import { DataTable } from "@/components/data-table/data-table";
-import { PlanStatusBadge } from "@/components/onboarding/plan-status-badge";
-import { Progress } from "@/components/ui/progress";
-import { formatDate } from "@/lib/format";
-import type { ColumnDef } from "@tanstack/react-table";
+import { OnboardingPlansDataTable } from "@/components/onboarding/onboarding-plans-data-table";
 
 export const dynamic = "force-dynamic";
 
@@ -33,7 +29,7 @@ type Row = {
 };
 
 export default async function PlansListPage() {
-  const rows = await db
+  const rows: Row[] = await db
     .select({
       id: schema.onboardingPlans.id,
       status: schema.onboardingPlans.status,
@@ -61,66 +57,6 @@ export default async function PlansListPage() {
     )
     .orderBy(desc(schema.onboardingPlans.createdAt));
 
-  const columns: ColumnDef<Row>[] = [
-    {
-      id: "employee",
-      header: "Employee",
-      cell: ({ row }) => {
-        const r = row.original;
-        return (
-          <Link
-            href={`/dashboard/onboarding/plans/${r.id}`}
-            className="font-medium hover:underline"
-          >
-            {r.employeeFirstName} {r.employeeLastName}
-          </Link>
-        );
-      },
-    },
-    {
-      accessorKey: "templateName",
-      header: "Template",
-      cell: ({ row }) => row.original.templateName ?? "Default tasks",
-    },
-    {
-      id: "status",
-      header: "Status",
-      cell: ({ row }) => <PlanStatusBadge status={row.original.status} />,
-    },
-    {
-      id: "progress",
-      header: "Progress",
-      cell: ({ row }) => {
-        const r = row.original;
-        const denom = Math.max(1, r.totalTasks - r.skippedTasks);
-        const pct = Math.round((r.completedTasks / denom) * 100);
-        return (
-          <div className="flex items-center gap-2">
-            <Progress
-              className="w-32"
-              value={pct}
-              label={`${r.employeeFirstName ?? ""} plan progress`}
-            />
-            <span className="tabular-nums text-xs text-muted-foreground">
-              {r.completedTasks}/{r.totalTasks}
-            </span>
-          </div>
-        );
-      },
-    },
-    {
-      accessorKey: "startDate",
-      header: "Started",
-      cell: ({ row }) => formatDate(row.original.startDate),
-    },
-    {
-      accessorKey: "completedAt",
-      header: "Completed",
-      cell: ({ row }) =>
-        row.original.completedAt ? formatDate(row.original.completedAt) : "—",
-    },
-  ];
-
   return (
     <div className="enter-up space-y-4">
       <div>
@@ -135,25 +71,7 @@ export default async function PlansListPage() {
         </p>
       </div>
 
-      <DataTable
-        columns={columns}
-        data={rows}
-        searchKey="employeeFirstName"
-        searchPlaceholder="Search by employee…"
-        caption="Onboarding plans with status and progress."
-        columnLabels={{
-          employee: "Employee",
-          templateName: "Template",
-          status: "Status",
-          progress: "Progress",
-          startDate: "Started",
-          completedAt: "Completed",
-        }}
-        emptyState={{
-          title: "No plans yet",
-          description: "Start one from the active hires page.",
-        }}
-      />
+      <OnboardingPlansDataTable rows={rows} />
     </div>
   );
 }

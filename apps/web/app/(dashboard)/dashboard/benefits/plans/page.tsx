@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { Plus, HeartPulse } from "lucide-react";
 import { desc } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
-import { DataTable } from "@/components/data-table/data-table";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { Button } from "@/components/ui/button";
 import {
@@ -14,11 +13,13 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import {
-  benefitPlanColumns,
   type BenefitPlanRow,
 } from "@/components/data-table/columns/benefit-plans-columns";
 import { BenefitPlanForm } from "@/components/benefits/benefit-plan-form";
 import { sql } from "drizzle-orm";
+import { resolveCrudPermissions } from "@/lib/permissions/page-guards";
+import { getCurrentUser } from "@/lib/session";
+import { BenefitPlansDataTable } from "@/components/benefits/benefit-plans-data-table";
 
 export const dynamic = "force-dynamic";
 
@@ -28,6 +29,9 @@ export const metadata: Metadata = {
 };
 
 export default async function PlansPage() {
+  const actor = await getCurrentUser();
+  if (!actor) throw new Error("Unauthenticated");
+  const perms = await resolveCrudPermissions(actor, "benefits_plans");
   const rows = await db
     .select({
       id: schema.benefitPlans.id,
@@ -71,26 +75,28 @@ export default async function PlansPage() {
             employees.
           </p>
         </div>
-        <Sheet>
-          <SheetTrigger asChild>
-            <Button>
-              <Plus aria-hidden="true" className="size-4" />
-              New plan
-            </Button>
-          </SheetTrigger>
-          <SheetContent className="w-full overflow-y-auto sm:max-w-2xl">
-            <SheetHeader>
-              <SheetTitle>New benefit plan</SheetTitle>
-              <SheetDescription>
-                Create a new plan with at least one tier. Employees can be
-                enrolled against it once it&apos;s active.
-              </SheetDescription>
-            </SheetHeader>
-            <div className="mt-4">
-              <BenefitPlanForm />
-            </div>
-          </SheetContent>
-        </Sheet>
+        {perms.canCreate && (
+          <Sheet>
+            <SheetTrigger asChild>
+              <Button>
+                <Plus aria-hidden="true" className="size-4" />
+                New plan
+              </Button>
+            </SheetTrigger>
+            <SheetContent className="w-full overflow-y-auto sm:max-w-2xl">
+              <SheetHeader>
+                <SheetTitle>New benefit plan</SheetTitle>
+                <SheetDescription>
+                  Create a new plan with at least one tier. Employees can be
+                  enrolled against it once it&apos;s active.
+                </SheetDescription>
+              </SheetHeader>
+              <div className="mt-4">
+                <BenefitPlanForm />
+              </div>
+            </SheetContent>
+          </Sheet>
+        )}
       </div>
 
       <div className="stagger grid gap-3 sm:gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -114,25 +120,10 @@ export default async function PlansPage() {
         />
       </div>
 
-      <DataTable
-        columns={benefitPlanColumns}
-        data={data}
-        searchKey="name"
-        searchPlaceholder="Search by name, code, or provider…"
-        caption="Benefit plan catalog with provider, status, and adoption."
-        columnLabels={{
-          name: "Plan",
-          category: "Category",
-          provider: "Provider",
-          tiers: "Tiers",
-          enrollments: "Enrollments",
-          status: "Status",
-          actions: "",
-        }}
-        emptyState={{
-          title: "No plans yet",
-          description: "Create your first benefit plan to get started.",
-        }}
+      <BenefitPlansDataTable
+        rows={data}
+        canUpdate={perms.canUpdate}
+        canDelete={perms.canDelete}
       />
     </div>
   );

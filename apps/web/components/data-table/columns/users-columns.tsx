@@ -81,6 +81,10 @@ function isLocked(row: UserRow): boolean {
 
 export function createUserColumns(
   onEdit: (row: UserRow) => void,
+  permissions: { canUpdate: boolean; canDelete: boolean } = {
+    canUpdate: true,
+    canDelete: true,
+  },
 ): ColumnDef<UserRow>[] {
   return [
     {
@@ -146,33 +150,25 @@ export function createUserColumns(
       id: "actions",
       cell: ({ row }) => {
         const r = row.original;
-        return (
-          <RowActions
-            label={`Open menu for ${r.name}`}
-            items={[
-              {
-                kind: "item",
-                label: "Edit",
-                onSelect: () => onEdit(r),
-              },
-              {
-                kind: "item",
-                label: "Force password reset",
-                onSelect: () => forceReset(r),
-              },
-              ...(isLocked(r)
-                ? [{ kind: "item" as const, label: "Unlock", onSelect: () => unlock(r) }]
-                : []),
-              { kind: "separator" },
-              {
-                kind: "item",
-                label: "Delete",
-                destructive: true,
-                onSelect: () => removeUser(r),
-              },
-            ]}
-          />
-        );
+        if (!permissions.canUpdate && !permissions.canDelete) return null;
+        const items: Parameters<typeof RowActions>[0]["items"] = [];
+        if (permissions.canUpdate) {
+          items.push(
+            { kind: "item", label: "Edit", onSelect: () => onEdit(r) },
+            { kind: "item", label: "Force password reset", onSelect: () => forceReset(r) },
+          );
+          if (isLocked(r)) items.push({ kind: "item", label: "Unlock", onSelect: () => unlock(r) });
+        }
+        if (permissions.canDelete) {
+          if (items.length > 0) items.push({ kind: "separator" });
+          items.push({
+            kind: "item",
+            label: "Delete",
+            destructive: true,
+            onSelect: () => removeUser(r),
+          });
+        }
+        return <RowActions label={`Open menu for ${r.name}`} items={items} />;
       },
     },
   ];

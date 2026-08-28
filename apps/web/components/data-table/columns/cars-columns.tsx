@@ -80,7 +80,14 @@ async function setCarStatus(id: string, status: string, plate: string) {
   }
 }
 
-export const carsColumns: ColumnDef<CarRow>[] = [
+export function createCarsColumns({
+  canUpdate,
+  canDelete,
+}: {
+  canUpdate: boolean;
+  canDelete: boolean;
+}): ColumnDef<CarRow>[] {
+  return [
   {
     accessorKey: "plateNumber",
     header: "Plate",
@@ -135,6 +142,7 @@ export const carsColumns: ColumnDef<CarRow>[] = [
     id: "actions",
     cell: ({ row }) => {
       const c = row.original;
+      if (!canUpdate && !canDelete) return null;
       return (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -148,22 +156,30 @@ export const carsColumns: ColumnDef<CarRow>[] = [
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <DropdownMenuItem onClick={() => setCarStatus(c.id, "available", c.plateNumber)}>
-              <Edit aria-hidden="true" className="size-3.5" />
-              Mark available
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => setCarStatus(c.id, "maintenance", c.plateNumber)}>
-              <Edit aria-hidden="true" className="size-3.5" />
-              Mark maintenance
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              className="text-destructive focus:text-destructive"
-              onClick={() => setCarStatus(c.id, "retired", c.plateNumber)}
-            >
-              <PowerOff aria-hidden="true" className="size-3.5" />
-              Retire car
-            </DropdownMenuItem>
+            {canUpdate && (
+              <>
+                <DropdownMenuItem onClick={() => setCarStatus(c.id, "available", c.plateNumber)}>
+                  <Edit aria-hidden="true" className="size-3.5" />
+                  Mark available
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setCarStatus(c.id, "maintenance", c.plateNumber)}>
+                  <Edit aria-hidden="true" className="size-3.5" />
+                  Mark maintenance
+                </DropdownMenuItem>
+              </>
+            )}
+            {canDelete && (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  className="text-destructive focus:text-destructive"
+                  onClick={() => setCarStatus(c.id, "retired", c.plateNumber)}
+                >
+                  <PowerOff aria-hidden="true" className="size-3.5" />
+                  Retire car
+                </DropdownMenuItem>
+              </>
+            )}
             <DropdownMenuItem asChild>
               <Link href={`/dashboard/cars`}>
                 <ArrowUpRight aria-hidden="true" className="size-3.5" />
@@ -176,3 +192,10 @@ export const carsColumns: ColumnDef<CarRow>[] = [
     },
   },
 ];
+}
+
+// Backwards-compatible alias. New consumers should use `createCarsColumns`.
+export const carsColumns: ColumnDef<CarRow>[] = createCarsColumns({
+  canUpdate: true,
+  canDelete: true,
+});

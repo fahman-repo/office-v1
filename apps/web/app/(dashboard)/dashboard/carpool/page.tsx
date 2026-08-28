@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { Plus, Car, Clock, CheckCircle2, Truck } from "lucide-react";
 import { db, schema } from "@/lib/db";
+import { getCurrentUser } from "@/lib/session";
+import { getEffectivePermissions } from "@/lib/permissions/guards";
 import { sql, eq, asc } from "drizzle-orm";
-import { DataTable } from "@/components/data-table/data-table";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { Button } from "@/components/ui/button";
 import {
@@ -13,11 +15,9 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
-import {
-  carpoolColumns,
-  type CarpoolRow,
-} from "@/components/data-table/columns/carpool-columns";
+import { CarpoolDataTable } from "@/components/carpool/carpool-data-table";
 import { CarpoolForm } from "@/components/carpool/carpool-form";
+import type { CarpoolRow } from "@/components/data-table/columns/carpool-columns";
 
 export const dynamic = "force-dynamic";
 
@@ -28,6 +28,16 @@ export const metadata: Metadata = {
 };
 
 export default async function CarpoolPage() {
+  const user = await getCurrentUser();
+  if (!user) redirect("/login");
+  const permissions = await getEffectivePermissions(user);
+  if (!permissions.has("carpool_requests.view")) {
+    redirect("/dashboard");
+  }
+  const canCreate = permissions.has("carpool_requests.create");
+  const canUpdate = permissions.has("carpool_requests.update");
+  const canDelete = permissions.has("carpool_requests.delete");
+
   const [requestRows, employees, totals] = await Promise.all([
     db
       .select({
@@ -113,31 +123,33 @@ export default async function CarpoolPage() {
             Request an office car (with driver or self-drive) or fall back to ride-hailing. Approved by manager, then dispatched by Ops.
           </p>
         </div>
-        <Sheet>
-          <SheetTrigger asChild>
-            <Button>
-              <Plus aria-hidden="true" className="size-4" />
-              New carpool request
-            </Button>
-          </SheetTrigger>
-          <SheetContent className="w-full sm:max-w-xl overflow-y-auto">
-            <SheetHeader>
-              <SheetTitle>New carpool request</SheetTitle>
-              <SheetDescription>
-                Save as draft, or submit for approval. Once approved, Ops will assign a car and driver.
-              </SheetDescription>
-            </SheetHeader>
-            <div className="mt-4">
-              <CarpoolForm
-                requesterOptions={employees.map((e) => ({
-                  id: e.id,
-                  name: e.name,
-                  email: e.email,
-                }))}
-              />
-            </div>
-          </SheetContent>
-        </Sheet>
+        {canCreate && (
+          <Sheet>
+            <SheetTrigger asChild>
+              <Button>
+                <Plus aria-hidden="true" className="size-4" />
+                New carpool request
+              </Button>
+            </SheetTrigger>
+            <SheetContent className="w-full sm:max-w-xl overflow-y-auto">
+              <SheetHeader>
+                <SheetTitle>New carpool request</SheetTitle>
+                <SheetDescription>
+                  Save as draft, or submit for approval. Once approved, Ops will assign a car and driver.
+                </SheetDescription>
+              </SheetHeader>
+              <div className="mt-4">
+                <CarpoolForm
+                  requesterOptions={employees.map((e) => ({
+                    id: e.id,
+                    name: e.name,
+                    email: e.email,
+                  }))}
+                />
+              </div>
+            </SheetContent>
+          </Sheet>
+        )}
       </div>
 
       <div className="stagger grid gap-3 sm:gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -167,25 +179,10 @@ export default async function CarpoolPage() {
         />
       </div>
 
-      <DataTable
-        columns={carpoolColumns}
-        data={data}
-        searchKey="pickupLocation"
-        searchPlaceholder="Search by pickup, dropoff, or notes…"
-        caption="Carpool requests with pickup, mode, status, and dispatch assignment."
-        columnLabels={{
-          requester: "Requester",
-          pickupLocation: "Trip",
-          pickupAt: "Pickup",
-          mode: "Mode",
-          status: "Status",
-          assignment: "Assignment",
-          actions: "Actions",
-        }}
-        emptyState={{
-          title: "No carpool requests yet",
-          description: "File the first request to see it appear here.",
-        }}
+      <CarpoolDataTable
+        rows={data}
+        canUpdate={canUpdate}
+        canDelete={canDelete}
       />
     </div>
   );

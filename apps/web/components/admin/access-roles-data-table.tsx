@@ -18,12 +18,20 @@ import type { ResourceAction } from "@/lib/permissions/catalog";
 
 type EditState = AccessRoleRow & { permissions: ResourceAction[] };
 
-export function AccessRolesDataTable({ rows }: { rows: AccessRoleRow[] }) {
+export function AccessRolesDataTable({
+  rows,
+  canUpdate,
+  canDelete,
+}: {
+  rows: AccessRoleRow[];
+  canUpdate: boolean;
+  canDelete: boolean;
+}) {
   const [editTarget, setEditTarget] = React.useState<EditState | null>(null);
   const [loading, setLoading] = React.useState(false);
   const columns = React.useMemo(
-    () => createAccessRoleColumns((row) => openEdit(row)),
-    [],
+    () => createAccessRoleColumns((row) => openEdit(row), { canUpdate, canDelete }),
+    [canUpdate, canDelete],
   );
 
   async function openEdit(row: AccessRoleRow) {

@@ -157,7 +157,14 @@ async function deleteClaim(id: string, provider: string) {
   }
 }
 
-export const benefitClaimColumns: ColumnDef<BenefitClaimRow>[] = [
+export function createBenefitClaimColumns({
+  canUpdate,
+  canDelete,
+}: {
+  canUpdate: boolean;
+  canDelete: boolean;
+}): ColumnDef<BenefitClaimRow>[] {
+  return [
   {
     id: "requester",
     header: "Employee",
@@ -243,6 +250,11 @@ export const benefitClaimColumns: ColumnDef<BenefitClaimRow>[] = [
     header: "",
     cell: ({ row }) => {
       const r = row.original;
+      const showSubmit = canUpdate && r.status === "draft";
+      const showManagerActions = canUpdate && r.status === "pending_manager";
+      const showHrActions = canUpdate && r.status === "pending_hr";
+      const showDelete = canDelete && (r.status === "draft" || r.status === "cancelled" || r.status === "rejected");
+      if (!canUpdate && !canDelete) return null;
       return (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -254,13 +266,13 @@ export const benefitClaimColumns: ColumnDef<BenefitClaimRow>[] = [
             <DropdownMenuItem asChild>
               <Link href={`/dashboard/benefits/claims/${r.id}`}>View detail</Link>
             </DropdownMenuItem>
-            {r.status === "draft" ? (
+            {showSubmit ? (
               <DropdownMenuItem onSelect={() => submitClaim(r.id, r.providerName)}>
                 <Send aria-hidden="true" className="size-4" />
                 Submit for approval
               </DropdownMenuItem>
             ) : null}
-            {r.status === "pending_manager" ? (
+            {showManagerActions ? (
               <>
                 <DropdownMenuItem
                   onSelect={() => decide(r.id, "decide_manager", "approved", r.providerName)}
@@ -277,7 +289,7 @@ export const benefitClaimColumns: ColumnDef<BenefitClaimRow>[] = [
                 </DropdownMenuItem>
               </>
             ) : null}
-            {r.status === "pending_hr" ? (
+            {showHrActions ? (
               <>
                 <DropdownMenuItem
                   onSelect={() => decide(r.id, "decide_hr", "approved", r.providerName)}
@@ -294,7 +306,7 @@ export const benefitClaimColumns: ColumnDef<BenefitClaimRow>[] = [
                 </DropdownMenuItem>
               </>
             ) : null}
-            {(r.status === "draft" || r.status === "cancelled" || r.status === "rejected") ? (
+            {showDelete ? (
               <>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
@@ -312,3 +324,10 @@ export const benefitClaimColumns: ColumnDef<BenefitClaimRow>[] = [
     },
   },
 ];
+}
+
+// Backwards-compatible alias. New consumers should use `createBenefitClaimColumns`.
+export const benefitClaimColumns: ColumnDef<BenefitClaimRow>[] = createBenefitClaimColumns({
+  canUpdate: true,
+  canDelete: true,
+});

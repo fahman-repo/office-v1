@@ -5,6 +5,7 @@ import { db, schema } from "@/lib/db";
 import { desc, sql } from "drizzle-orm";
 import { getCurrentUser } from "@/lib/session";
 import { canView } from "@/lib/api-guard";
+import { resolveAdminOnly } from "@/lib/permissions/page-guards";
 import { PageHeader } from "@/components/page-header";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { Button } from "@/components/ui/button";
@@ -32,6 +33,7 @@ export default async function AccessRolesPage() {
   if (!user || !(await canView(user, "access_roles"))) {
     notFound();
   }
+  const perms = await resolveAdminOnly(user, "access_roles");
 
   const [rows, totals] = await Promise.all([
     db
@@ -63,25 +65,27 @@ export default async function AccessRolesPage() {
         title="Access Roles"
         description="Define roles and the resource permissions each one grants."
         action={
-          <Sheet>
-            <SheetTrigger asChild>
-              <Button>
-                <Plus aria-hidden="true" className="size-4" />
-                New access role
-              </Button>
-            </SheetTrigger>
-            <SheetContent className="w-full overflow-y-auto sm:max-w-2xl">
-              <SheetHeader>
-                <SheetTitle>New access role</SheetTitle>
-                <SheetDescription>
-                  Name the role and pick the resources and actions it can access.
-                </SheetDescription>
-              </SheetHeader>
-              <div className="mt-4">
-                <AccessRoleForm mode="create" />
-              </div>
-            </SheetContent>
-          </Sheet>
+          perms.canCreate ? (
+            <Sheet>
+              <SheetTrigger asChild>
+                <Button>
+                  <Plus aria-hidden="true" className="size-4" />
+                  New access role
+                </Button>
+              </SheetTrigger>
+              <SheetContent className="w-full overflow-y-auto sm:max-w-2xl">
+                <SheetHeader>
+                  <SheetTitle>New access role</SheetTitle>
+                  <SheetDescription>
+                    Name the role and pick the resources and actions it can access.
+                  </SheetDescription>
+                </SheetHeader>
+                <div className="mt-4">
+                  <AccessRoleForm mode="create" />
+                </div>
+              </SheetContent>
+            </Sheet>
+          ) : null
         }
       />
 
@@ -91,7 +95,11 @@ export default async function AccessRolesPage() {
         <StatCard title="Users covered" value={String(stats.covered ?? 0)} icon={Users} />
       </div>
 
-      <AccessRolesDataTable rows={data} />
+      <AccessRolesDataTable
+        rows={data}
+        canUpdate={perms.canUpdate}
+        canDelete={perms.canDelete}
+      />
     </div>
   );
 }

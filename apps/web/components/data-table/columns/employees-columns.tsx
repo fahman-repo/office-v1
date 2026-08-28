@@ -90,7 +90,14 @@ async function reactivateEmployee(id: string, fullName: string) {
   }
 }
 
-export const employeeColumns: ColumnDef<EmployeeRow>[] = [
+export function createEmployeeColumns({
+  canUpdate,
+  canDelete,
+}: {
+  canUpdate: boolean;
+  canDelete: boolean;
+}): ColumnDef<EmployeeRow>[] {
+  return [
   {
     accessorKey: "firstName",
     header: "Employee",
@@ -184,6 +191,10 @@ export const employeeColumns: ColumnDef<EmployeeRow>[] = [
     cell: ({ row }) => {
       const e = row.original;
       const fullName = `${e.firstName} ${e.lastName}`;
+      const showEdit = canUpdate;
+      const showTerminate = canDelete && e.status !== "terminated";
+      const showReactivate = canUpdate && e.status === "terminated";
+      if (!canUpdate && !canDelete) return null;
       return (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -203,27 +214,35 @@ export const employeeColumns: ColumnDef<EmployeeRow>[] = [
                 View profile
               </Link>
             </DropdownMenuItem>
-            <DropdownMenuItem
-              onClick={() =>
-                toast.info("Coming soon", {
-                  description: `Inline edit for ${fullName} is on the roadmap.`,
-                })
-              }
-            >
-              Edit
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            {e.status === "terminated" ? (
-              <DropdownMenuItem onClick={() => reactivateEmployee(e.id, fullName)}>
-                Reactivate
-              </DropdownMenuItem>
-            ) : (
+            {showEdit && (
               <DropdownMenuItem
-                className="text-destructive focus:text-destructive"
-                onClick={() => terminateEmployee(e.id, fullName)}
+                onClick={() =>
+                  toast.info("Coming soon", {
+                    description: `Inline edit for ${fullName} is on the roadmap.`,
+                  })
+                }
               >
-                Terminate
+                Edit
               </DropdownMenuItem>
+            )}
+            {showReactivate && (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={() => reactivateEmployee(e.id, fullName)}>
+                  Reactivate
+                </DropdownMenuItem>
+              </>
+            )}
+            {showTerminate && (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  className="text-destructive focus:text-destructive"
+                  onClick={() => terminateEmployee(e.id, fullName)}
+                >
+                  Terminate
+                </DropdownMenuItem>
+              </>
             )}
           </DropdownMenuContent>
         </DropdownMenu>
@@ -231,3 +250,10 @@ export const employeeColumns: ColumnDef<EmployeeRow>[] = [
     },
   },
 ];
+}
+
+// Backwards-compatible alias. New consumers should use `createEmployeeColumns`.
+export const employeeColumns: ColumnDef<EmployeeRow>[] = createEmployeeColumns({
+  canUpdate: true,
+  canDelete: true,
+});

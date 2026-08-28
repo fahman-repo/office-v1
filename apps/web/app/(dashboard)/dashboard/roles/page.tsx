@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { Plus, ShieldCheck, Lock } from "lucide-react";
 import { db, schema } from "@/lib/db";
 import { desc, sql } from "drizzle-orm";
-import { DataTable } from "@/components/data-table/data-table";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { Button } from "@/components/ui/button";
 import {
@@ -14,10 +13,12 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import {
-  roleColumns,
   type RoleRow,
 } from "@/components/data-table/columns/roles-columns";
 import { RoleForm } from "@/components/hris/role-form";
+import { resolveAdminOnly } from "@/lib/permissions/page-guards";
+import { getCurrentUser } from "@/lib/session";
+import { RolesDataTable } from "@/components/admin/roles-data-table";
 
 export const dynamic = "force-dynamic";
 
@@ -27,6 +28,9 @@ export const metadata: Metadata = {
 };
 
 export default async function RolesPage() {
+  const actor = await getCurrentUser();
+  if (!actor) throw new Error("Unauthenticated");
+  const perms = await resolveAdminOnly(actor, "roles");
   const [rows, totals] = await Promise.all([
     db
       .select({
@@ -64,25 +68,27 @@ export default async function RolesPage() {
             Classify employees by level. System roles (e.g. C-Suite) cannot be deleted.
           </p>
         </div>
-        <Sheet>
-          <SheetTrigger asChild>
-            <Button>
-              <Plus aria-hidden="true" className="size-4" />
-              New role
-            </Button>
-          </SheetTrigger>
-          <SheetContent className="w-full sm:max-w-md overflow-y-auto">
-            <SheetHeader>
-              <SheetTitle>New role</SheetTitle>
-              <SheetDescription>
-                Define a role and its seniority level.
-              </SheetDescription>
-            </SheetHeader>
-            <div className="mt-4">
-              <RoleForm mode="create" />
-            </div>
-          </SheetContent>
-        </Sheet>
+        {perms.canCreate && (
+          <Sheet>
+            <SheetTrigger asChild>
+              <Button>
+                <Plus aria-hidden="true" className="size-4" />
+                New role
+              </Button>
+            </SheetTrigger>
+            <SheetContent className="w-full sm:max-w-md overflow-y-auto">
+              <SheetHeader>
+                <SheetTitle>New role</SheetTitle>
+                <SheetDescription>
+                  Define a role and its seniority level.
+                </SheetDescription>
+              </SheetHeader>
+              <div className="mt-4">
+                <RoleForm mode="create" />
+              </div>
+            </SheetContent>
+          </Sheet>
+        )}
       </div>
 
       <div className="stagger grid gap-3 sm:gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -100,23 +106,10 @@ export default async function RolesPage() {
         />
       </div>
 
-      <DataTable
-        columns={roleColumns}
-        data={data}
-        searchKey="name"
-        searchPlaceholder="Search roles…"
-        caption="Roles with level, type, and employee count."
-        columnLabels={{
-          name: "Role",
-          level: "Level",
-          isSystem: "Type",
-          employeeCount: "Employees",
-          actions: "Actions",
-        }}
-        emptyState={{
-          title: "No roles yet",
-          description: "Create your first role to start classifying employees.",
-        }}
+      <RolesDataTable
+        rows={data}
+        canUpdate={perms.canUpdate}
+        canDelete={perms.canDelete}
       />
     </div>
   );

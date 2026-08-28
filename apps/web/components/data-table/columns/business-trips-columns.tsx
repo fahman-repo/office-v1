@@ -162,7 +162,14 @@ async function deleteTrip(id: string, destination: string) {
   }
 }
 
-export const businessTripColumns: ColumnDef<BusinessTripRow>[] = [
+export function createBusinessTripColumns({
+  canUpdate,
+  canDelete,
+}: {
+  canUpdate: boolean;
+  canDelete: boolean;
+}): ColumnDef<BusinessTripRow>[] {
+  return [
   {
     accessorKey: "employeeFirstName",
     id: "requester",
@@ -283,6 +290,11 @@ export const businessTripColumns: ColumnDef<BusinessTripRow>[] = [
       const isDraft = status === "draft";
       const isTerminal =
         status === "approved" || status === "rejected" || status === "cancelled";
+      const showManagerActions = canUpdate && isPendingManager;
+      const showHrActions = canUpdate && isPendingHr;
+      const showCancel = canUpdate && !isTerminal && !isDraft;
+      const showDelete = canDelete && (isDraft || isTerminal);
+      if (!canUpdate && !canDelete) return null;
       return (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -302,7 +314,7 @@ export const businessTripColumns: ColumnDef<BusinessTripRow>[] = [
                 View details
               </Link>
             </DropdownMenuItem>
-            {isPendingManager && (
+            {showManagerActions && (
               <>
                 <DropdownMenuItem onClick={() => decide(t.id, "decide_manager", "approved", destination)}>
                   <Check aria-hidden="true" className="size-3.5" />
@@ -317,7 +329,7 @@ export const businessTripColumns: ColumnDef<BusinessTripRow>[] = [
                 </DropdownMenuItem>
               </>
             )}
-            {isPendingHr && (
+            {showHrActions && (
               <>
                 <DropdownMenuItem onClick={() => decide(t.id, "decide_hr", "approved", destination)}>
                   <Check aria-hidden="true" className="size-3.5" />
@@ -332,13 +344,13 @@ export const businessTripColumns: ColumnDef<BusinessTripRow>[] = [
                 </DropdownMenuItem>
               </>
             )}
-            {!isTerminal && !isDraft && (
+            {showCancel && (
               <DropdownMenuItem onClick={() => cancelTrip(t.id, destination)}>
                 <Ban aria-hidden="true" className="size-3.5" />
                 Cancel request
               </DropdownMenuItem>
             )}
-            {(isDraft || isTerminal) && (
+            {showDelete && (
               <>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
@@ -356,3 +368,10 @@ export const businessTripColumns: ColumnDef<BusinessTripRow>[] = [
     },
   },
 ];
+}
+
+// Backwards-compatible alias. New consumers should use `createBusinessTripColumns`.
+export const businessTripColumns: ColumnDef<BusinessTripRow>[] = createBusinessTripColumns({
+  canUpdate: true,
+  canDelete: true,
+});

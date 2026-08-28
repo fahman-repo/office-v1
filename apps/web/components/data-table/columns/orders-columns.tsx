@@ -34,7 +34,14 @@ const statusVariant: Record<
   cancelled: "destructive",
 };
 
-export const orderColumns: ColumnDef<OrderRow>[] = [
+export function createOrderColumns({
+  canUpdate,
+  canDelete,
+}: {
+  canUpdate: boolean;
+  canDelete: boolean;
+}): ColumnDef<OrderRow>[] {
+  return [
   {
     accessorKey: "id",
     id: "orderId",
@@ -96,6 +103,7 @@ export const orderColumns: ColumnDef<OrderRow>[] = [
       const label = order.customerName
         ? `Open menu for order ${orderLabel} from ${order.customerName}`
         : `Open menu for order ${orderLabel}`;
+      if (!canUpdate && !canDelete) return null;
       return (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -109,46 +117,59 @@ export const orderColumns: ColumnDef<OrderRow>[] = [
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <DropdownMenuItem
-              onClick={() =>
-                toast.info("Coming soon", {
-                  description: `Details for order ${orderLabel} will open here.`,
-                })
-              }
-            >
-              View details
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              onClick={() =>
-                toast.info("Coming soon", {
-                  description: `Updating the status of ${orderLabel} is not wired up yet.`,
-                })
-              }
-            >
-              Update status
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              onClick={() =>
-                toast.info("Coming soon", {
-                  description: `Refunding ${orderLabel} is not wired up yet.`,
-                })
-              }
-            >
-              Refund
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              className="text-destructive focus:text-destructive"
-              onClick={() =>
-                toast.warning("Cancel is not wired up yet", {
-                  description: `${orderLabel} is still active — this is a preview action.`,
-                })
-              }
-            >
-              Cancel
-            </DropdownMenuItem>
+            {canUpdate && (
+              <>
+                <DropdownMenuItem
+                  onClick={() =>
+                    toast.info("Coming soon", {
+                      description: `Details for order ${orderLabel} will open here.`,
+                    })
+                  }
+                >
+                  View details
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={() =>
+                    toast.info("Coming soon", {
+                      description: `Updating the status of ${orderLabel} is not wired up yet.`,
+                    })
+                  }
+                >
+                  Update status
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={() =>
+                    toast.info("Coming soon", {
+                      description: `Refunding ${orderLabel} is not wired up yet.`,
+                    })
+                  }
+                >
+                  Refund
+                </DropdownMenuItem>
+              </>
+            )}
+            {canDelete && (
+              <DropdownMenuItem
+                className="text-destructive focus:text-destructive"
+                onClick={() =>
+                  toast.warning("Cancel is not wired up yet", {
+                    description: `${orderLabel} is still active — this is a preview action.`,
+                  })
+                }
+              >
+                Cancel
+              </DropdownMenuItem>
+            )}
           </DropdownMenuContent>
         </DropdownMenu>
       );
     },
   },
 ];
+}
+
+// Backwards-compatible alias. New consumers should use `createOrderColumns`.
+export const orderColumns: ColumnDef<OrderRow>[] = createOrderColumns({
+  canUpdate: true,
+  canDelete: true,
+});

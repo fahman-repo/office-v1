@@ -46,7 +46,14 @@ async function deleteDepartment(id: string, name: string, count: number) {
   }
 }
 
-export const departmentColumns: ColumnDef<DepartmentRow>[] = [
+export function createDepartmentColumns({
+  canUpdate,
+  canDelete,
+}: {
+  canUpdate: boolean;
+  canDelete: boolean;
+}): ColumnDef<DepartmentRow>[] {
+  return [
   {
     accessorKey: "name",
     header: "Department",
@@ -92,6 +99,7 @@ export const departmentColumns: ColumnDef<DepartmentRow>[] = [
     id: "actions",
     cell: ({ row }) => {
       const d = row.original;
+      if (!canUpdate && !canDelete) return null;
       return (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -105,25 +113,36 @@ export const departmentColumns: ColumnDef<DepartmentRow>[] = [
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <DropdownMenuItem
-              onClick={() =>
-                toast.info("Coming soon", {
-                  description: `Editing "${d.name}" is on the roadmap.`,
-                })
-              }
-            >
-              Edit
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              className="text-destructive focus:text-destructive"
-              onClick={() => deleteDepartment(d.id, d.name, d.employeeCount)}
-            >
-              <Trash2 aria-hidden="true" className="size-3.5" />
-              Delete
-            </DropdownMenuItem>
+            {canUpdate && (
+              <DropdownMenuItem
+                onClick={() =>
+                  toast.info("Coming soon", {
+                    description: `Editing "${d.name}" is on the roadmap.`,
+                  })
+                }
+              >
+                Edit
+              </DropdownMenuItem>
+            )}
+            {canDelete && (
+              <DropdownMenuItem
+                className="text-destructive focus:text-destructive"
+                onClick={() => deleteDepartment(d.id, d.name, d.employeeCount)}
+              >
+                <Trash2 aria-hidden="true" className="size-3.5" />
+                Delete
+              </DropdownMenuItem>
+            )}
           </DropdownMenuContent>
         </DropdownMenu>
       );
     },
   },
 ];
+}
+
+// Backwards-compatible alias. New consumers should use `createDepartmentColumns`.
+export const departmentColumns: ColumnDef<DepartmentRow>[] = createDepartmentColumns({
+  canUpdate: true,
+  canDelete: true,
+});

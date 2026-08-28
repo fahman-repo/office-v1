@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { desc, eq, and } from "drizzle-orm";
@@ -6,6 +7,8 @@ import { db, schema } from "@/lib/db";
 import { Button } from "@/components/ui/button";
 import { ClaimForm, type EnrollmentOption } from "@/components/benefits/claim-form";
 import { getActiveEnrollmentsForEmployee } from "@/lib/benefits/queries";
+import { resolveCrudPermissions } from "@/lib/permissions/page-guards";
+import { getCurrentUser } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
@@ -15,6 +18,10 @@ export const metadata: Metadata = {
 };
 
 export default async function NewClaimPage() {
+  const actor = await getCurrentUser();
+  if (!actor) notFound();
+  const perms = await resolveCrudPermissions(actor, "benefits_claims");
+  if (!perms.canCreate) notFound();
   // Surface every active enrollment across all employees so any actor can
   // file on behalf of a requester in the demo. The picker carries the
   // employeeId along with the enrollment.

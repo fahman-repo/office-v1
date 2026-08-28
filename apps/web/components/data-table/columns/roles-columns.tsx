@@ -50,7 +50,14 @@ async function deleteRole(id: string, name: string, isSystem: boolean, count: nu
   }
 }
 
-export const roleColumns: ColumnDef<RoleRow>[] = [
+export function createRoleColumns({
+  canUpdate,
+  canDelete,
+}: {
+  canUpdate: boolean;
+  canDelete: boolean;
+}): ColumnDef<RoleRow>[] {
+  return [
   {
     accessorKey: "name",
     header: "Role",
@@ -94,6 +101,7 @@ export const roleColumns: ColumnDef<RoleRow>[] = [
     id: "actions",
     cell: ({ row }) => {
       const r = row.original;
+      if (!canUpdate && !canDelete) return null;
       return (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -107,26 +115,37 @@ export const roleColumns: ColumnDef<RoleRow>[] = [
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <DropdownMenuItem
-              onClick={() =>
-                toast.info("Coming soon", {
-                  description: `Editing "${r.name}" is on the roadmap.`,
-                })
-              }
-            >
-              Edit
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              className="text-destructive focus:text-destructive"
-              disabled={r.isSystem}
-              onClick={() => deleteRole(r.id, r.name, r.isSystem, r.employeeCount)}
-            >
-              <Trash2 aria-hidden="true" className="size-3.5" />
-              Delete
-            </DropdownMenuItem>
+            {canUpdate && (
+              <DropdownMenuItem
+                onClick={() =>
+                  toast.info("Coming soon", {
+                    description: `Editing "${r.name}" is on the roadmap.`,
+                  })
+                }
+              >
+                Edit
+              </DropdownMenuItem>
+            )}
+            {canDelete && (
+              <DropdownMenuItem
+                className="text-destructive focus:text-destructive"
+                disabled={r.isSystem}
+                onClick={() => deleteRole(r.id, r.name, r.isSystem, r.employeeCount)}
+              >
+                <Trash2 aria-hidden="true" className="size-3.5" />
+                Delete
+              </DropdownMenuItem>
+            )}
           </DropdownMenuContent>
         </DropdownMenu>
       );
     },
   },
 ];
+}
+
+// Backwards-compatible alias. New consumers should use `createRoleColumns`.
+export const roleColumns: ColumnDef<RoleRow>[] = createRoleColumns({
+  canUpdate: true,
+  canDelete: true,
+});

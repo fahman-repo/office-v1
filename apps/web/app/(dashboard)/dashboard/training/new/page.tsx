@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { TrainingForm } from "@/components/hris/training/training-form";
+import { resolveCrudPermissions } from "@/lib/permissions/page-guards";
+import { getCurrentUser } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +15,12 @@ export const metadata: Metadata = {
   description: "Create a new training session, set the schedule, and assign trainers.",
 };
 
-export default function NewTrainingPage() {
+export default async function NewTrainingPage() {
+  const actor = await getCurrentUser();
+  if (!actor) notFound();
+  const perms = await resolveCrudPermissions(actor, "training");
+  if (!perms.canCreate) notFound();
+
   return (
     <div className="enter-up space-y-4">
       <Button asChild variant="ghost" size="sm">

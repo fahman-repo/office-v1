@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { db, schema } from "@/lib/db";
-import { sql, eq, and, gte } from "drizzle-orm";
+import { sql, eq, and, gte, lt, lte } from "drizzle-orm";
 import { requireUser, requirePermission } from "@/lib/api-guard";
 
 export const dynamic = "force-dynamic";
@@ -34,7 +34,7 @@ export async function GET() {
       .where(
         and(
           gte(schema.carpoolRequests.pickupAt, startOfDay),
-          sql`${schema.carpoolRequests.pickupAt} < ${endOfDay}`,
+          lt(schema.carpoolRequests.pickupAt, endOfDay),
         ),
       ),
     db
@@ -43,7 +43,7 @@ export async function GET() {
       .where(
         and(
           gte(schema.carpoolRequests.pickupAt, now),
-          sql`${schema.carpoolRequests.pickupAt} <= ${oneWeek}`,
+          lte(schema.carpoolRequests.pickupAt, oneWeek),
         ),
       ),
     db

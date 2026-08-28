@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import { db, schema } from "@/lib/db";
 import { desc } from "drizzle-orm";
-import { DataTable } from "@/components/data-table/data-table";
 import {
-  productColumns,
   type ProductRow,
 } from "@/components/data-table/columns/products-columns";
+import { resolveAdminOnly } from "@/lib/permissions/page-guards";
+import { getCurrentUser } from "@/lib/session";
+import { ProductsDataTable } from "@/components/admin/products-data-table";
 
 export const dynamic = "force-dynamic";
 
@@ -15,6 +16,9 @@ export const metadata: Metadata = {
 };
 
 export default async function ProductsPage() {
+  const actor = await getCurrentUser();
+  if (!actor) throw new Error("Unauthenticated");
+  const perms = await resolveAdminOnly(actor, "products");
   const rows = await db
     .select()
     .from(schema.products)
@@ -43,24 +47,10 @@ export default async function ProductsPage() {
           Manage your product catalog, pricing, and inventory.
         </p>
       </div>
-      <DataTable
-        columns={productColumns}
-        data={data}
-        searchKey="name"
-        searchPlaceholder="Search products…"
-        caption="Product catalog with price, stock, and status."
-        columnLabels={{
-          name: "Product",
-          category: "Category",
-          price: "Price",
-          stock: "Stock",
-          status: "Status",
-          actions: "Actions",
-        }}
-        emptyState={{
-          title: "No products yet",
-          description: "Add a product to start building your catalog.",
-        }}
+      <ProductsDataTable
+        rows={data}
+        canUpdate={perms.canUpdate}
+        canDelete={perms.canDelete}
       />
     </div>
   );

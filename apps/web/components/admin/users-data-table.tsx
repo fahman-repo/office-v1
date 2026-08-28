@@ -20,12 +20,19 @@ type PermissionRoleOption = { id: string; name: string };
 export function UsersDataTable({
   rows,
   roles,
+  canUpdate,
+  canDelete,
 }: {
   rows: UserRow[];
   roles: PermissionRoleOption[];
+  canUpdate: boolean;
+  canDelete: boolean;
 }) {
   const [editTarget, setEditTarget] = React.useState<UserRow | null>(null);
-  const columns = React.useMemo(() => createUserColumns(setEditTarget), []);
+  const columns = React.useMemo(
+    () => createUserColumns(setEditTarget, { canUpdate, canDelete }),
+    [canUpdate, canDelete],
+  );
 
   return (
     <>

@@ -46,6 +46,10 @@ async function removeRole(row: AccessRoleRow) {
 
 export function createAccessRoleColumns(
   onEdit: (row: AccessRoleRow) => void,
+  permissions: { canUpdate: boolean; canDelete: boolean } = {
+    canUpdate: true,
+    canDelete: true,
+  },
 ): ColumnDef<AccessRoleRow>[] {
   return [
     {
@@ -98,24 +102,19 @@ export function createAccessRoleColumns(
       id: "actions",
       cell: ({ row }) => {
         const r = row.original;
-        return (
-          <RowActions
-            label={`Open menu for ${r.name}`}
-            items={[
-              { kind: "item", label: "Edit", onSelect: () => onEdit(r) },
-              { kind: "separator" },
-              {
-                kind: "item",
-                label:
-                  r.isSystem || r.userCount > 0
-                    ? "Delete (locked)"
-                    : "Delete",
-                destructive: true,
-                onSelect: () => removeRole(r),
-              },
-            ]}
-          />
-        );
+        if (!permissions.canUpdate && !permissions.canDelete) return null;
+        const items: Parameters<typeof RowActions>[0]["items"] = [];
+        if (permissions.canUpdate) items.push({ kind: "item", label: "Edit", onSelect: () => onEdit(r) });
+        if (permissions.canDelete) {
+          if (items.length > 0) items.push({ kind: "separator" });
+          items.push({
+            kind: "item",
+            label: r.isSystem || r.userCount > 0 ? "Delete (locked)" : "Delete",
+            destructive: true,
+            onSelect: () => removeRole(r),
+          });
+        }
+        return <RowActions label={`Open menu for ${r.name}`} items={items} />;
       },
     },
   ];

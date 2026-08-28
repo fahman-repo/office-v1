@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { Plus, Users, UserCheck, Clock, UserPlus } from "lucide-react";
 import { db, schema } from "@/lib/db";
 import { desc, eq, sql, and } from "drizzle-orm";
-import { DataTable } from "@/components/data-table/data-table";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { Button } from "@/components/ui/button";
 import {
@@ -14,10 +13,12 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import {
-  employeeColumns,
   type EmployeeRow,
 } from "@/components/data-table/columns/employees-columns";
 import { EmployeeForm } from "@/components/hris/employee-form";
+import { resolveAdminOnly } from "@/lib/permissions/page-guards";
+import { getCurrentUser } from "@/lib/session";
+import { EmployeesDataTable } from "@/components/admin/employees-data-table";
 
 export const dynamic = "force-dynamic";
 
@@ -27,6 +28,9 @@ export const metadata: Metadata = {
 };
 
 export default async function PeoplePage() {
+  const actor = await getCurrentUser();
+  if (!actor) throw new Error("Unauthenticated");
+  const perms = await resolveAdminOnly(actor, "employees");
   // eslint-disable-next-line react-hooks/purity -- request-time in server component
   const thirtyDaysAgoTimestamp = Math.floor(Date.now() / 1000) - 30 * 24 * 60 * 60;
   const thirtyDaysAgo = new Date(thirtyDaysAgoTimestamp * 1000);
@@ -96,30 +100,32 @@ export default async function PeoplePage() {
             Directory of every employee, their department, role, and reporting line.
           </p>
         </div>
-        <Sheet>
-          <SheetTrigger asChild>
-            <Button>
-              <Plus aria-hidden="true" className="size-4" />
-              Add employee
-            </Button>
-          </SheetTrigger>
-          <SheetContent className="w-full sm:max-w-xl overflow-y-auto">
-            <SheetHeader>
-              <SheetTitle>New employee</SheetTitle>
-              <SheetDescription>
-                Add a new hire to the directory. They will appear in the table below.
-              </SheetDescription>
-            </SheetHeader>
-            <div className="mt-4">
-              <EmployeeForm
-                mode="create"
-                departments={departments.map((d) => ({ id: d.id, label: d.name }))}
-                roles={roles.map((r) => ({ id: r.id, label: `L${r.level} · ${r.name}` }))}
-                managers={managers.map((m) => ({ id: m.id, label: m.name }))}
-              />
-            </div>
-          </SheetContent>
-        </Sheet>
+        {perms.canCreate && (
+          <Sheet>
+            <SheetTrigger asChild>
+              <Button>
+                <Plus aria-hidden="true" className="size-4" />
+                Add employee
+              </Button>
+            </SheetTrigger>
+            <SheetContent className="w-full sm:max-w-xl overflow-y-auto">
+              <SheetHeader>
+                <SheetTitle>New employee</SheetTitle>
+                <SheetDescription>
+                  Add a new hire to the directory. They will appear in the table below.
+                </SheetDescription>
+              </SheetHeader>
+              <div className="mt-4">
+                <EmployeeForm
+                  mode="create"
+                  departments={departments.map((d) => ({ id: d.id, label: d.name }))}
+                  roles={roles.map((r) => ({ id: r.id, label: `L${r.level} · ${r.name}` }))}
+                  managers={managers.map((m) => ({ id: m.id, label: m.name }))}
+                />
+              </div>
+            </SheetContent>
+          </Sheet>
+        )}
       </div>
 
       <div className="stagger grid gap-3 sm:gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -149,26 +155,10 @@ export default async function PeoplePage() {
         />
       </div>
 
-      <DataTable
-        columns={employeeColumns}
-        data={data}
-        searchKey="firstName"
-        searchPlaceholder="Search by name, email, or title…"
-        caption="Employees with role, department, status, hire date, and manager."
-        columnLabels={{
-          firstName: "Employee",
-          title: "Title",
-          departmentName: "Department",
-          roleName: "Role",
-          status: "Status",
-          hireDate: "Hired",
-          managerName: "Manager",
-          actions: "Actions",
-        }}
-        emptyState={{
-          title: "No employees yet",
-          description: "Add your first hire to get the directory started.",
-        }}
+      <EmployeesDataTable
+        rows={data}
+        canUpdate={perms.canUpdate}
+        canDelete={perms.canDelete}
       />
     </div>
   );

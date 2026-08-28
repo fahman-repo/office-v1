@@ -29,7 +29,14 @@ const statusVariant: Record<string, "success" | "secondary" | "warning"> = {
   archived: "secondary",
 };
 
-export const productColumns: ColumnDef<ProductRow>[] = [
+export function createProductColumns({
+  canUpdate,
+  canDelete,
+}: {
+  canUpdate: boolean;
+  canDelete: boolean;
+}): ColumnDef<ProductRow>[] {
+  return [
   {
     accessorKey: "name",
     header: "Product",
@@ -77,6 +84,7 @@ export const productColumns: ColumnDef<ProductRow>[] = [
     id: "actions",
     cell: ({ row }) => {
       const product = row.original;
+      if (!canUpdate && !canDelete) return null;
       return (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -90,46 +98,59 @@ export const productColumns: ColumnDef<ProductRow>[] = [
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <DropdownMenuItem
-              onClick={() =>
-                toast.info("Coming soon", {
-                  description: `Editing ${product.name} is not wired up yet.`,
-                })
-              }
-            >
-              Edit
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              onClick={() =>
-                toast.info("Coming soon", {
-                  description: `Duplicating ${product.name} is not wired up yet.`,
-                })
-              }
-            >
-              Duplicate
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              onClick={() =>
-                toast.info("Coming soon", {
-                  description: `Archiving ${product.name} is not wired up yet.`,
-                })
-              }
-            >
-              Archive
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              className="text-destructive focus:text-destructive"
-              onClick={() =>
-                toast.warning("Delete is not wired up yet", {
-                  description: `${product.name} is still in the catalog — this is a preview action.`,
-                })
-              }
-            >
-              Delete
-            </DropdownMenuItem>
+            {canUpdate && (
+              <>
+                <DropdownMenuItem
+                  onClick={() =>
+                    toast.info("Coming soon", {
+                      description: `Editing ${product.name} is not wired up yet.`,
+                    })
+                  }
+                >
+                  Edit
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={() =>
+                    toast.info("Coming soon", {
+                      description: `Duplicating ${product.name} is not wired up yet.`,
+                    })
+                  }
+                >
+                  Duplicate
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={() =>
+                    toast.info("Coming soon", {
+                      description: `Archiving ${product.name} is not wired up yet.`,
+                    })
+                  }
+                >
+                  Archive
+                </DropdownMenuItem>
+              </>
+            )}
+            {canDelete && (
+              <DropdownMenuItem
+                className="text-destructive focus:text-destructive"
+                onClick={() =>
+                  toast.warning("Delete is not wired up yet", {
+                    description: `${product.name} is still in the catalog — this is a preview action.`,
+                  })
+                }
+              >
+                Delete
+              </DropdownMenuItem>
+            )}
           </DropdownMenuContent>
         </DropdownMenu>
       );
     },
   },
 ];
+}
+
+// Backwards-compatible alias. New consumers should use `createProductColumns`.
+export const productColumns: ColumnDef<ProductRow>[] = createProductColumns({
+  canUpdate: true,
+  canDelete: true,
+});

@@ -20,6 +20,8 @@ import { TRAINING_CATEGORY_LABELS, TRAINING_LOCATION_LABELS } from "@/lib/traini
 import { formatDateTime } from "@/lib/format";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { PageHeader } from "@/components/page-header";
+import { resolveCrudPermissions } from "@/lib/permissions/page-guards";
+import { getCurrentUser } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
@@ -30,6 +32,9 @@ export const metadata: Metadata = {
 };
 
 export default async function TrainingPage() {
+  const actor = await getCurrentUser();
+  if (!actor) throw new Error("Unauthenticated");
+  const perms = await resolveCrudPermissions(actor, "training");
   const [trainings, stats, employees] = await Promise.all([
     listTrainings(),
     getTrainingStats(),
@@ -47,12 +52,14 @@ export default async function TrainingPage() {
         title="Training & People Development"
         description="Browse upcoming training, request to attend, and track team development."
         action={
-          <Button asChild>
-            <Link href="/dashboard/training/new">
-              <Plus aria-hidden="true" className="size-4" />
-              New training
-            </Link>
-          </Button>
+          perms.canCreate ? (
+            <Button asChild>
+              <Link href="/dashboard/training/new">
+                <Plus aria-hidden="true" className="size-4" />
+                New training
+              </Link>
+            </Button>
+          ) : null
         }
       />
 

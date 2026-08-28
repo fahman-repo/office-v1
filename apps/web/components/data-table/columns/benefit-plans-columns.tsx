@@ -96,7 +96,14 @@ async function deletePlan(id: string, name: string) {
   }
 }
 
-export const benefitPlanColumns: ColumnDef<BenefitPlanRow>[] = [
+export function createBenefitPlanColumns({
+  canUpdate,
+  canDelete,
+}: {
+  canUpdate: boolean;
+  canDelete: boolean;
+}): ColumnDef<BenefitPlanRow>[] {
+  return [
   {
     accessorKey: "name",
     header: "Plan",
@@ -158,6 +165,9 @@ export const benefitPlanColumns: ColumnDef<BenefitPlanRow>[] = [
     header: "",
     cell: ({ row }) => {
       const p = row.original;
+      const showArchive = canUpdate && p.status !== "archived";
+      const showDelete = canDelete;
+      if (!canUpdate && !canDelete) return null;
       return (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -169,23 +179,34 @@ export const benefitPlanColumns: ColumnDef<BenefitPlanRow>[] = [
             <DropdownMenuItem asChild>
               <Link href={`/dashboard/benefits/plans/${p.id}`}>View detail</Link>
             </DropdownMenuItem>
-            {p.status !== "archived" ? (
+            {showArchive ? (
               <DropdownMenuItem onSelect={() => archivePlan(p.id, p.name)}>
                 <Archive aria-hidden="true" className="size-4" />
                 Archive
               </DropdownMenuItem>
             ) : null}
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              onSelect={() => deletePlan(p.id, p.name)}
-              className="text-destructive focus:text-destructive"
-            >
-              <Trash2 aria-hidden="true" className="size-4" />
-              Delete
-            </DropdownMenuItem>
+            {showDelete ? (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  onSelect={() => deletePlan(p.id, p.name)}
+                  className="text-destructive focus:text-destructive"
+                >
+                  <Trash2 aria-hidden="true" className="size-4" />
+                  Delete
+                </DropdownMenuItem>
+              </>
+            ) : null}
           </DropdownMenuContent>
         </DropdownMenu>
       );
     },
   },
 ];
+}
+
+// Backwards-compatible alias. New consumers should use `createBenefitPlanColumns`.
+export const benefitPlanColumns: ColumnDef<BenefitPlanRow>[] = createBenefitPlanColumns({
+  canUpdate: true,
+  canDelete: true,
+});

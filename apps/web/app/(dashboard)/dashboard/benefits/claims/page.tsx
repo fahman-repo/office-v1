@@ -1,14 +1,16 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Plus, Receipt, Clock, CheckCircle2, Wallet } from "lucide-react";
 import { desc, eq, sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
-import { DataTable } from "@/components/data-table/data-table";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { Button } from "@/components/ui/button";
 import {
-  benefitClaimColumns,
   type BenefitClaimRow,
 } from "@/components/data-table/columns/benefit-claims-columns";
+import { resolveCrudPermissions } from "@/lib/permissions/page-guards";
+import { getCurrentUser } from "@/lib/session";
+import { BenefitClaimsDataTable } from "@/components/benefits/benefit-claims-data-table";
 
 export const dynamic = "force-dynamic";
 
@@ -18,6 +20,9 @@ export const metadata: Metadata = {
 };
 
 export default async function ClaimsPage() {
+  const actor = await getCurrentUser();
+  if (!actor) throw new Error("Unauthenticated");
+  const perms = await resolveCrudPermissions(actor, "benefits_claims");
   const rows = await db
     .select({
       id: schema.benefitClaims.id,
@@ -98,12 +103,14 @@ export default async function ClaimsPage() {
             manager, then HR, before being marked as paid.
           </p>
         </div>
-        <Button asChild>
-          <a href="/dashboard/benefits/claims/new">
-            <Plus aria-hidden="true" className="size-4" />
-            File a claim
-          </a>
-        </Button>
+        {perms.canCreate && (
+          <Button asChild>
+            <Link href="/dashboard/benefits/claims/new">
+              <Plus aria-hidden="true" className="size-4" />
+              File a claim
+            </Link>
+          </Button>
+        )}
       </div>
 
       <div className="stagger grid gap-3 sm:gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -133,25 +140,10 @@ export default async function ClaimsPage() {
         />
       </div>
 
-      <DataTable
-        columns={benefitClaimColumns}
-        data={data}
-        searchKey="service"
-        searchPlaceholder="Search by provider, employee, or description…"
-        caption="All benefit claims with their matrix-approval status."
-        columnLabels={{
-          requester: "Employee",
-          service: "Service",
-          amount: "Amount",
-          plan: "Plan",
-          status: "Status",
-          submitted: "Submitted",
-          actions: "",
-        }}
-        emptyState={{
-          title: "No claims yet",
-          description: "File the first claim to see it appear here.",
-        }}
+      <BenefitClaimsDataTable
+        rows={data}
+        canUpdate={perms.canUpdate}
+        canDelete={perms.canDelete}
       />
     </div>
   );

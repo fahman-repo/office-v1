@@ -6,28 +6,17 @@ import { RESOURCES, ACTIONS, type Resource, type Action } from "./catalog";
 
 type PermissionSet = Set<string>; // "resource.action"
 
-/**
- * In-memory memo per request, keyed by user.id. The dashboard layout renders
- * once per request, so a single fetch + memo is sufficient.
- */
-const memo = new Map<string, PermissionSet>();
-
 export async function getEffectivePermissions(
   user: CurrentUser,
 ): Promise<PermissionSet> {
-  const cached = memo.get(user.id);
-  if (cached) return cached;
-
   if (user.role === "admin") {
     const all = new Set<string>();
     for (const r of RESOURCES) for (const a of ACTIONS) all.add(`${r}.${a}`);
-    memo.set(user.id, all);
     return all;
   }
 
   if (!user.permissionRoleId) {
-    memo.set(user.id, new Set());
-    return memo.get(user.id)!;
+    return new Set();
   }
 
   const rows = await db
@@ -40,7 +29,6 @@ export async function getEffectivePermissions(
 
   const set = new Set<string>();
   for (const row of rows) set.add(`${row.resource}.${row.action}`);
-  memo.set(user.id, set);
   return set;
 }
 

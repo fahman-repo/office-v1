@@ -137,7 +137,14 @@ async function deleteLoan(id: string, purpose: string) {
   }
 }
 
-export const loanColumns: ColumnDef<EmployeeLoanRow>[] = [
+export function createLoanColumns({
+  canUpdate,
+  canDelete,
+}: {
+  canUpdate: boolean;
+  canDelete: boolean;
+}): ColumnDef<EmployeeLoanRow>[] {
+  return [
   {
     accessorKey: "employeeFirstName",
     id: "employee",
@@ -241,6 +248,12 @@ export const loanColumns: ColumnDef<EmployeeLoanRow>[] = [
       const isPendingManager = status === "pending_manager";
       const isPendingHr = status === "pending_hr";
       const isApproved = status === "approved";
+      const showManagerActions = canUpdate && isPendingManager;
+      const showHrActions = canUpdate && isPendingHr;
+      const showCancel = canUpdate && (isPendingManager || isPendingHr);
+      const showDelete = canDelete && !isApproved && status !== "pending_manager" && status !== "pending_hr" && status !== "completed";
+      const hasActions = canUpdate || canDelete;
+      if (!hasActions) return null;
       return (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -260,7 +273,7 @@ export const loanColumns: ColumnDef<EmployeeLoanRow>[] = [
                 View details
               </Link>
             </DropdownMenuItem>
-            {isPendingManager && (
+            {showManagerActions && (
               <>
                 <DropdownMenuItem onClick={() => decide(t.id, "decide_manager", "approved", purpose)}>
                   <Check aria-hidden="true" className="size-3.5" />
@@ -275,7 +288,7 @@ export const loanColumns: ColumnDef<EmployeeLoanRow>[] = [
                 </DropdownMenuItem>
               </>
             )}
-            {isPendingHr && (
+            {showHrActions && (
               <>
                 <DropdownMenuItem onClick={() => decide(t.id, "decide_hr", "approved", purpose)}>
                   <Check aria-hidden="true" className="size-3.5" />
@@ -290,7 +303,7 @@ export const loanColumns: ColumnDef<EmployeeLoanRow>[] = [
                 </DropdownMenuItem>
               </>
             )}
-            {isApproved && (
+            {canUpdate && isApproved && (
               <DropdownMenuItem asChild>
                 <Link href={`/dashboard/loans/${t.id}?tab=repayments`}>
                   <CheckCheck aria-hidden="true" className="size-3.5" />
@@ -298,13 +311,13 @@ export const loanColumns: ColumnDef<EmployeeLoanRow>[] = [
                 </Link>
               </DropdownMenuItem>
             )}
-            {(isPendingManager || isPendingHr) && (
+            {showCancel && (
               <DropdownMenuItem onClick={() => cancelLoan(t.id, purpose)}>
                 <Ban aria-hidden="true" className="size-3.5" />
                 Cancel loan
               </DropdownMenuItem>
             )}
-            {(!isApproved && status !== "pending_manager" && status !== "pending_hr" && status !== "completed") && (
+            {showDelete && (
               <>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
@@ -322,3 +335,11 @@ export const loanColumns: ColumnDef<EmployeeLoanRow>[] = [
     },
   },
 ];
+}
+
+// Backwards-compatible alias: legacy static array used by older callers.
+// New consumers should use `createLoanColumns({ canUpdate, canDelete })`.
+export const loanColumns: ColumnDef<EmployeeLoanRow>[] = createLoanColumns({
+  canUpdate: true,
+  canDelete: true,
+});
