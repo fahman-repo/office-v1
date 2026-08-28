@@ -1,7 +1,8 @@
 # User Taste
 - Writes in concise, direct, lower-case imperative sentences, often with minor grammar slips — appears to be a non-native English speaker. Confidence: 0.85
 - Prefers action-oriented requests ("check X and fix it") rather than long explanations. Confidence: 0.8
-- Works in a pnpm-based monorepo at `/home/fahmanagus/riset/office_v1` with an `apps/web` Next.js app. Confidence: 0.9
+- Works in a pnpm-based monorepo (project name `office-v1`) with an `apps/web` Next.js app — file paths surface as `/home/namhaf/project/office-v1/...` in some sessions and `/home/fahmanagus/riset/office_v1/...` in others (the project root is `office-v1` with `apps/web` + `packages/db` + `drizzle/`); the absolute home path varies by machine/session. Confidence: 0.85
+- When a new Next.js App Router page returns 404 despite the file existing at the correct path, the established fix is to `rm -rf .next` and restart `pnpm dev` (the dev server cached the older route table from before the page was added) — verify the fix with a `curl -s -o /dev/null -w "HTTP %{http_code}\n" http://localhost:3000/<route>` smoke test and expect the authenticated route to return 307 (redirect to login), not 200. Note: the `proxy.ts: Xms` line in Next.js dev logs is the internal server-action proxy timing, NOT user code — ignore it when debugging middleware/proxy. Confidence: 0.8
 - Uses Next.js App Router with route groups like `(dashboard)` for layout-scoped pages. Confidence: 0.9
 - Uses shadcn/ui components (Sidebar, Button, etc.) under `apps/web/components/ui/`, with custom app components in `apps/web/components/`. Confidence: 0.9
 - Uses Tailwind CSS for styling. Confidence: 0.95

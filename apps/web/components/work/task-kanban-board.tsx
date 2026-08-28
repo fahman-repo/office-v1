@@ -54,7 +54,7 @@ const kanbanCollisionDetection: CollisionDetection = (args) => {
     args.pointerCoordinates?.x,
     args.pointerCoordinates?.y,
     "containers:",
-    args.droppableContainers.size,
+    args.droppableContainers.length,
     "rects:",
     args.droppableRects.size,
     "probeRect:",

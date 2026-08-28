@@ -20,3 +20,4 @@ export * from "./permission_roles";
 export * from "./permissions";
 export * from "./projects";
 export * from "./tasks";
+export * from "./meetings";

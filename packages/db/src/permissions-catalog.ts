@@ -29,6 +29,7 @@ export const RESOURCES = [
   "projects",
   "tasks",
   "capacity",
+  "meetings",
 ] as const;
 export type Resource = (typeof RESOURCES)[number];
 
@@ -63,4 +64,5 @@ export const RESOURCE_LABELS: Record<Resource, string> = {
   projects: "Projects",
   tasks: "Tasks",
   capacity: "Resource Capacity",
+  meetings: "Meetings",
 };

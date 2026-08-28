@@ -238,6 +238,7 @@ async function seed() {
     ["projects", "view"], ["projects", "create"], ["projects", "update"],
     ["tasks", "view"], ["tasks", "create"], ["tasks", "update"],
     ["capacity", "view"],
+    ["meetings", "view"], ["meetings", "create"], ["meetings", "update"], ["meetings", "delete"],
   ];
 
   const VIEWER_GRANTS: Array<[Resource, Action]> = [
@@ -256,6 +257,7 @@ async function seed() {
     ["projects", "view"],
     ["tasks", "view"],
     ["capacity", "view"],
+    ["meetings", "view"],
   ];
 
   await db.insert(schema.permissions).values([

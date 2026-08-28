@@ -29,6 +29,7 @@ import {
   FolderKanban,
   KanbanSquare,
   UserCheck,
+  CalendarPlus,
   type LucideIcon,
 } from "lucide-react";
 import {
@@ -99,6 +100,10 @@ export const onboardingNav: NavItem[] = [
   { title: "Templates", url: "/dashboard/onboarding/templates", icon: ClipboardList, resource: "onboarding_templates" },
 ];
 
+export const meetingsNav: NavItem[] = [
+  { title: "Schedule Meeting", url: "/dashboard/meetings", icon: CalendarPlus, resource: "meetings" },
+];
+
 export const operationsNav: NavItem[] = [
   { title: "Carpool Requests", url: "/dashboard/carpool", icon: Car, resource: "carpool_requests" },
   { title: "Vehicle Registry", url: "/dashboard/cars", icon: CarFront, resource: "cars" },
@@ -118,6 +123,7 @@ export const groups: NavGroup[] = [
   { label: "Onboarding", items: onboardingNav },
   { label: "Benefits", items: benefitsNav },
   { label: "Work Management", items: workNav },
+  { label: "Meetings", items: meetingsNav },
   { label: "Operations", items: operationsNav },
 ];
 
