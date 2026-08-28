@@ -75,6 +75,9 @@ async function seed() {
   await db.delete(schema.businessTrips);
   await db.delete(schema.loanPayments);
   await db.delete(schema.employeeLoans);
+  await db.delete(schema.taskTimeLogs);
+  await db.delete(schema.tasks);
+  await db.delete(schema.projects);
   await db.delete(schema.orders);
   await db.delete(schema.products);
   await db.delete(schema.customers);
@@ -232,6 +235,9 @@ async function seed() {
     ["attendance", "view"], ["attendance", "create"], ["attendance", "update"],
     ["cars", "view"],
     ["carpool_requests", "view"], ["carpool_requests", "create"], ["carpool_requests", "update"],
+    ["projects", "view"], ["projects", "create"], ["projects", "update"],
+    ["tasks", "view"], ["tasks", "create"], ["tasks", "update"],
+    ["capacity", "view"],
   ];
 
   const VIEWER_GRANTS: Array<[Resource, Action]> = [
@@ -247,6 +253,9 @@ async function seed() {
     ["attendance", "view"],
     ["cars", "view"],
     ["carpool_requests", "view"],
+    ["projects", "view"],
+    ["tasks", "view"],
+    ["capacity", "view"],
   ];
 
   await db.insert(schema.permissions).values([
@@ -1704,9 +1713,254 @@ async function seed() {
   }
   if (loanPaymentRows.length) await db.insert(schema.loanPayments).values(loanPaymentRows);
 
-  console.log(
-    `Seeded ${counts?.users} users, ${counts?.customers} customers, ${counts?.products} products, ${counts?.orders} orders, ${counts?.employees} employees, ${counts?.departments} departments, ${counts?.roles} roles, ${permitRows.length} permits, ${leaveRows.length} leaves, ${tripRows.length} business trips, ${insertedTrainings.length} trainings, ${benefitEnrollmentRows.length} enrollments, ${attendanceRows.length} attendance rows, ${insertedBenefitPlans.length} benefit plans, ${benefitTierRows.length} benefit tiers, ${insertedEnrollments.length} enrollments, ${benefitDependentRows.length} dependents, ${benefitClaimRows.length} claims, ${insertedCars.length} cars, ${carpoolRows.length} carpool requests, ${loanRows.length} loans, ${loanPaymentRows.length} loan payments.`,
+  console.log("Seeding projects and tasks…");
+  const PROJECT_SEED: Array<{
+    name: string;
+    code: string;
+    description: string;
+    departmentKey?: string;
+    status: typeof schema.PROJECT_STATUSES[number];
+    priority: typeof schema.PROJECT_PRIORITIES[number];
+    startOffsetDays: number;
+    targetOffsetDays: number;
+  }> = [
+    {
+      name: "Internal HR Portal Upgrade",
+      code: "PRJ-HR-001",
+      description: "Migrate legacy HR portal to the new module-based architecture, including new onboarding workflow, profile editing, and time-off self-service.",
+      departmentKey: "People & Culture",
+      status: "active",
+      priority: "high",
+      startOffsetDays: -20,
+      targetOffsetDays: 30,
+    },
+    {
+      name: "Q3 Logistics Routing Optimization",
+      code: "PRJ-OPS-002",
+      description: "Reduce average delivery time by 15% via route clustering, dynamic dispatch, and carpool reuse heuristics.",
+      departmentKey: "Operations",
+      status: "active",
+      priority: "urgent",
+      startOffsetDays: -10,
+      targetOffsetDays: 45,
+    },
+    {
+      name: "Customer Loyalty Program",
+      code: "PRJ-MKT-003",
+      description: "Launch a tiered loyalty program with point accrual, redemption catalogue, and partner perks.",
+      departmentKey: "Marketing",
+      status: "planning",
+      priority: "medium",
+      startOffsetDays: 5,
+      targetOffsetDays: 90,
+    },
+    {
+      name: "Mobile App Redesign",
+      code: "PRJ-ENG-004",
+      description: "Redesign the customer-facing mobile app to align with the new design system, with a focus on accessibility and offline support.",
+      departmentKey: "Engineering",
+      status: "active",
+      priority: "high",
+      startOffsetDays: -45,
+      targetOffsetDays: 21,
+    },
+    {
+      name: "Finance Close Automation",
+      code: "PRJ-FIN-005",
+      description: "Automate month-end close tasks: journal entry templating, reconciliation exports, and approval routing.",
+      departmentKey: "Finance",
+      status: "on_hold",
+      priority: "medium",
+      startOffsetDays: -2,
+      targetOffsetDays: 60,
+    },
+    {
+      name: "Annual Compliance Training Refresh",
+      code: "PRJ-HR-006",
+      description: "Refresh GDPR and anti-bribery training for all employees; track completion in the training module.",
+      departmentKey: "People & Culture",
+      status: "completed",
+      priority: "low",
+      startOffsetDays: -75,
+      targetOffsetDays: -7,
+    },
+  ];
+
+  const projectRows = PROJECT_SEED.map((p) => {
+    const department = p.departmentKey
+      ? allDepts.find((d) => d.name === p.departmentKey)
+      : undefined;
+    return {
+      name: p.name,
+      code: p.code,
+      description: p.description,
+      departmentId: department?.id ?? null,
+      managerId: insertedEmployees.find((e) => e.status === "active")?.id ?? null,
+      status: p.status,
+      priority: p.priority,
+      startDate: new Date(Date.now() + p.startOffsetDays * 24 * 60 * 60 * 1000),
+      targetEndDate: new Date(Date.now() + p.targetOffsetDays * 24 * 60 * 60 * 1000),
+      actualEndDate: p.status === "completed" ? new Date(Date.now() - rand(1, 5) * 24 * 60 * 60 * 1000) : null,
+      budget: Math.round((50_000_000 + Math.random() * 250_000_000) / 1_000_000) * 1_000_000,
+      currency: "IDR",
+    };
+  });
+  const insertedProjects = await db.insert(schema.projects).values(projectRows).returning();
+
+  const TASK_TITLE_LIBRARY = [
+    "Define scope and success metrics",
+    "Gather requirements from stakeholders",
+    "Draft technical design document",
+    "Set up project workspace and channels",
+    "Build data model and migrations",
+    "Implement core API endpoints",
+    "Build UI screens and forms",
+    "Wire up notifications and alerts",
+    "Write unit tests for service layer",
+    "Write integration tests for API",
+    "Set up CI pipeline",
+    "Conduct internal user testing",
+    "Resolve accessibility audit findings",
+    "Write user-facing documentation",
+    "Plan rollout and enablement",
+    "Coordinate production deployment",
+    "Monitor post-launch metrics",
+    "Triaging user feedback",
+    "Set up dashboards and reports",
+    "Review analytics and propose next steps",
+  ];
+  const TASK_STATUS_DIST = [
+    "backlog",
+    "planned",
+    "planned",
+    "in_progress",
+    "in_progress",
+    "in_progress",
+    "in_review",
+    "done",
+    "done",
+    "done",
+    "blocked",
+  ] as const;
+  const TASK_PRIORITY_DIST = [
+    "low",
+    "medium",
+    "medium",
+    "medium",
+    "high",
+    "high",
+    "urgent",
+  ] as const;
+
+  const taskRows: Array<typeof schema.tasks.$inferInsert> = [];
+  const projectActiveEmployees = insertedEmployees.filter(
+    (e) => e.status === "active",
   );
+  let taskCounter = 0;
+
+  for (const project of insertedProjects) {
+    const taskCount = project.status === "completed" ? 6 : 5 + (taskCounter % 4);
+    for (let i = 0; i < taskCount; i++) {
+      taskCounter++;
+      const assignee = pick(projectActiveEmployees);
+      const status = TASK_STATUS_DIST[(taskCounter + i) % TASK_STATUS_DIST.length]!;
+      const priority = TASK_PRIORITY_DIST[(taskCounter + i) % TASK_PRIORITY_DIST.length]!;
+      const estimated = pick([4, 6, 8, 10, 12, 16, 20, 24, 32]);
+      const loggedRatio = status === "done" ? 1 : status === "in_review" ? 0.9 : status === "in_progress" ? 0.4 + Math.random() * 0.4 : status === "planned" ? Math.random() * 0.2 : 0;
+      const logged = Math.round(estimated * loggedRatio * 10) / 10;
+      const dueDate = new Date(
+        (project.targetEndDate ?? new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)).getTime() -
+          rand(0, 14) * 24 * 60 * 60 * 1000,
+      );
+      const completedAt =
+        status === "done" ? new Date(Date.now() - rand(0, 10) * 24 * 60 * 60 * 1000) : null;
+      taskRows.push({
+        projectId: project.id,
+        taskNumber: `${project.code}-T${String(taskCounter).padStart(3, "0")}`,
+        title: TASK_TITLE_LIBRARY[(taskCounter + i) % TASK_TITLE_LIBRARY.length]!,
+        description: `${project.name} — subtask ${i + 1}.`,
+        assigneeId: assignee?.id ?? null,
+        creatorId: project.managerId,
+        status,
+        priority,
+        estimatedHours: estimated,
+        loggedHours: logged,
+        startDate: project.startDate,
+        dueDate,
+        completedAt,
+        orderIndex: i,
+        tags: pick([
+          ["frontend"],
+          ["backend"],
+          ["infra"],
+          ["docs"],
+          ["qa"],
+          ["design"],
+        ] as const),
+      });
+    }
+  }
+  if (taskRows.length) {
+    const insertedTasks = await db.insert(schema.tasks).values(taskRows).returning();
+    const tasksByIdx = new Map<number, typeof insertedTasks[number]>();
+    insertedTasks.forEach((t, idx) => tasksByIdx.set(idx, t));
+
+    console.log("Seeding task time logs…");
+    const timeLogRows: Array<typeof schema.taskTimeLogs.$inferInsert> = [];
+    insertedTasks.forEach((task) => {
+      if (!task.assigneeId) return;
+      if (
+        task.status === "backlog" ||
+        task.status === "planned" ||
+        task.status === "cancelled"
+      ) {
+        return;
+      }
+      const logCount =
+        task.status === "done"
+          ? 5
+          : task.status === "in_review"
+            ? 4
+            : task.status === "in_progress"
+              ? 3
+              : 1;
+      let remaining = task.loggedHours ?? 0;
+      for (let i = 0; i < logCount && remaining > 0; i++) {
+        const hours =
+          i === logCount - 1
+            ? Math.round(remaining * 10) / 10
+            : Math.round((remaining / (logCount - i)) * 10) / 10;
+        remaining = Math.max(0, remaining - hours);
+        timeLogRows.push({
+          taskId: task.id,
+          employeeId: task.assigneeId,
+          hours,
+          workDate: new Date(
+            Date.now() -
+              (logCount - i) * 24 * 60 * 60 * 1000 -
+              rand(0, 6) * 60 * 60 * 1000,
+          ),
+          note: i === logCount - 1 ? "Final implementation push." : "Working session.",
+        });
+      }
+    });
+    void tasksByIdx;
+    if (timeLogRows.length) {
+      const chunkSize = 50;
+      for (let i = 0; i < timeLogRows.length; i += chunkSize) {
+        await db
+          .insert(schema.taskTimeLogs)
+          .values(timeLogRows.slice(i, i + chunkSize));
+      }
+    }
+    console.log(
+      `Seeded ${counts?.users} users, ${counts?.customers} customers, ${counts?.products} products, ${counts?.orders} orders, ${counts?.employees} employees, ${counts?.departments} departments, ${counts?.roles} roles, ${permitRows.length} permits, ${leaveRows.length} leaves, ${tripRows.length} business trips, ${insertedTrainings.length} trainings, ${benefitEnrollmentRows.length} enrollments, ${attendanceRows.length} attendance rows, ${insertedBenefitPlans.length} benefit plans, ${benefitTierRows.length} benefit tiers, ${insertedEnrollments.length} enrollments, ${benefitDependentRows.length} dependents, ${benefitClaimRows.length} claims, ${insertedCars.length} cars, ${carpoolRows.length} carpool requests, ${loanRows.length} loans, ${loanPaymentRows.length} loan payments, ${insertedProjects.length} projects, ${taskRows.length} tasks, ${timeLogRows.length} time logs.`,
+    );
+  } else {
+    console.log(
+      `Seeded ${counts?.users} users, ${counts?.customers} customers, ${counts?.products} products, ${counts?.orders} orders, ${counts?.employees} employees, ${counts?.departments} departments, ${counts?.roles} roles, ${permitRows.length} permits, ${leaveRows.length} leaves, ${tripRows.length} business trips, ${insertedTrainings.length} trainings, ${benefitEnrollmentRows.length} enrollments, ${attendanceRows.length} attendance rows, ${insertedBenefitPlans.length} benefit plans, ${benefitTierRows.length} benefit tiers, ${insertedEnrollments.length} enrollments, ${benefitDependentRows.length} dependents, ${benefitClaimRows.length} claims, ${insertedCars.length} cars, ${carpoolRows.length} carpool requests, ${loanRows.length} loans, ${loanPaymentRows.length} loan payments, ${insertedProjects.length} projects, 0 tasks.`,
+    );
+  }
   process.exit(0);
 }
 

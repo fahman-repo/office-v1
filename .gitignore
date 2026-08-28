@@ -13,4 +13,4 @@ packages/db/office.db-journal
 packages/db/office.db-wal
 packages/db/office.db-shm
 packages/db/drizzle/meta
-.commandcode/
+

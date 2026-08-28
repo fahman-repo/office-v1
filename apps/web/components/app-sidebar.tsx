@@ -26,6 +26,9 @@ import {
   ListChecks,
   Sparkles,
   UserCog,
+  FolderKanban,
+  KanbanSquare,
+  UserCheck,
   type LucideIcon,
 } from "lucide-react";
 import {
@@ -101,6 +104,12 @@ export const operationsNav: NavItem[] = [
   { title: "Vehicle Registry", url: "/dashboard/cars", icon: CarFront, resource: "cars" },
 ];
 
+export const workNav: NavItem[] = [
+  { title: "Projects", url: "/dashboard/work/projects", icon: FolderKanban, resource: "projects" },
+  { title: "Task Board", url: "/dashboard/work/tasks", icon: KanbanSquare, resource: "tasks" },
+  { title: "Resource Capacity", url: "/dashboard/work/capacity", icon: UserCheck, resource: "capacity" },
+];
+
 export const groups: NavGroup[] = [
   { label: "Workspace", items: mainNav },
   { label: "People", items: peopleNav },
@@ -108,6 +117,7 @@ export const groups: NavGroup[] = [
   { label: "HRIS", items: hrisNav },
   { label: "Onboarding", items: onboardingNav },
   { label: "Benefits", items: benefitsNav },
+  { label: "Work Management", items: workNav },
   { label: "Operations", items: operationsNav },
 ];
 
@@ -176,13 +186,19 @@ function CollapsibleSidebarGroup({
   group: NavGroup;
   pathname: string;
 }) {
-  const [open, setOpen] = React.useState<boolean>(() => {
+  const [open, setOpen] = React.useState<boolean>(true);
+  const [hydrated, setHydrated] = React.useState(false);
+
+  React.useEffect(() => {
     const stored = readCollapsed();
-    return stored[group.label] ?? true;
-  });
+    if (group.label in stored) {
+      setOpen(stored[group.label]);
+    }
+    setHydrated(true);
+  }, [group.label]);
 
   const hasActive = group.items.some((it) => isItemActive(it.url, pathname));
-  const effectiveOpen = hasActive ? true : open;
+  const effectiveOpen = hasActive ? true : !hydrated || open;
 
   const onToggle = () => {
     const next = !open;
