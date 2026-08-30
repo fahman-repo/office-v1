@@ -31,6 +31,7 @@ const updateSchema = z.object({
   description: z.string().optional().nullable(),
   price: z.number().nonnegative().optional(),
   stock: z.number().int().nonnegative().optional(),
+  minStock: z.number().int().nonnegative().optional(),
   status: z.enum(["active", "draft", "archived"]).optional(),
   category: z.string().optional().nullable(),
 });

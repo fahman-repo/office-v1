@@ -13,6 +13,7 @@ export const products = sqliteTable(
     description: text("description"),
     price: real("price").notNull(),
     stock: integer("stock").notNull().default(0),
+    minStock: integer("min_stock").notNull().default(0),
     status: text("status", { enum: ["active", "draft", "archived"] })
       .notNull()
       .default("active"),

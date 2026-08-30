@@ -2,7 +2,6 @@
 
 import type { ColumnDef } from "@tanstack/react-table";
 import { MoreHorizontal } from "lucide-react";
-import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -13,17 +12,25 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { formatCurrency, formatDate } from "@/lib/format";
 
+export type OrderStatus =
+  | "pending"
+  | "processing"
+  | "completed"
+  | "refunded"
+  | "cancelled";
+
 export type OrderRow = {
   id: string;
   customerName: string | null;
   productName: string | null;
   quantity: number;
+  unitPrice: number;
   total: number;
   status: string;
   createdAt: Date | string;
 };
 
-const statusVariant: Record<
+export const statusVariant: Record<
   string,
   "success" | "warning" | "info" | "secondary" | "destructive"
 > = {
@@ -34,12 +41,26 @@ const statusVariant: Record<
   cancelled: "destructive",
 };
 
+export const ORDER_STATUSES: OrderStatus[] = [
+  "pending",
+  "processing",
+  "completed",
+  "refunded",
+  "cancelled",
+];
+
 export function createOrderColumns({
   canUpdate,
   canDelete,
+  onView,
+  onStatus,
+  onDelete,
 }: {
   canUpdate: boolean;
   canDelete: boolean;
+  onView: (order: OrderRow) => void;
+  onStatus: (order: OrderRow, preset?: OrderStatus) => void;
+  onDelete: (order: OrderRow) => void;
 }): ColumnDef<OrderRow>[] {
   return [
   {
@@ -104,6 +125,13 @@ export function createOrderColumns({
         ? `Open menu for order ${orderLabel} from ${order.customerName}`
         : `Open menu for order ${orderLabel}`;
       if (!canUpdate && !canDelete) return null;
+      const canRefund =
+        canUpdate && order.status !== "refunded" && order.status !== "cancelled";
+      const canCancel =
+        canUpdate &&
+        order.status !== "cancelled" &&
+        order.status !== "refunded" &&
+        order.status !== "completed";
       return (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -119,45 +147,34 @@ export function createOrderColumns({
           <DropdownMenuContent align="end">
             {canUpdate && (
               <>
-                <DropdownMenuItem
-                  onClick={() =>
-                    toast.info("Coming soon", {
-                      description: `Details for order ${orderLabel} will open here.`,
-                    })
-                  }
-                >
+                <DropdownMenuItem onClick={() => onView(order)}>
                   View details
                 </DropdownMenuItem>
-                <DropdownMenuItem
-                  onClick={() =>
-                    toast.info("Coming soon", {
-                      description: `Updating the status of ${orderLabel} is not wired up yet.`,
-                    })
-                  }
-                >
+                <DropdownMenuItem onClick={() => onStatus(order)}>
                   Update status
                 </DropdownMenuItem>
-                <DropdownMenuItem
-                  onClick={() =>
-                    toast.info("Coming soon", {
-                      description: `Refunding ${orderLabel} is not wired up yet.`,
-                    })
-                  }
-                >
-                  Refund
-                </DropdownMenuItem>
+                {canRefund && (
+                  <DropdownMenuItem
+                    onClick={() => onStatus(order, "refunded")}
+                  >
+                    Refund
+                  </DropdownMenuItem>
+                )}
+                {canCancel && (
+                  <DropdownMenuItem
+                    onClick={() => onStatus(order, "cancelled")}
+                  >
+                    Cancel
+                  </DropdownMenuItem>
+                )}
               </>
             )}
             {canDelete && (
               <DropdownMenuItem
                 className="text-destructive focus:text-destructive"
-                onClick={() =>
-                  toast.warning("Cancel is not wired up yet", {
-                    description: `${orderLabel} is still active — this is a preview action.`,
-                  })
-                }
+                onClick={() => onDelete(order)}
               >
-                Cancel
+                Delete
               </DropdownMenuItem>
             )}
           </DropdownMenuContent>
@@ -167,9 +184,3 @@ export function createOrderColumns({
   },
 ];
 }
-
-// Backwards-compatible alias. New consumers should use `createOrderColumns`.
-export const orderColumns: ColumnDef<OrderRow>[] = createOrderColumns({
-  canUpdate: true,
-  canDelete: true,
-});

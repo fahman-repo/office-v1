@@ -4,6 +4,7 @@ import { desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { recordAudit, snapshot } from "@/lib/audit";
 import { requireUser, requireRole, requirePermission } from "@/lib/api-guard";
+import { applyStockMovement } from "@/lib/inventory";
 
 export const dynamic = "force-dynamic";
 
@@ -80,25 +81,57 @@ export async function POST(request: Request) {
   const unitPrice = product.price;
   const total = unitPrice * parsed.data.quantity;
 
-  const [created] = await db
-    .insert(schema.orders)
-    .values({
-      customerId: parsed.data.customerId,
-      productId: parsed.data.productId,
-      quantity: parsed.data.quantity,
-      unitPrice,
-      total,
-      status: parsed.data.status,
-    })
-    .returning();
+  try {
+    const created = await db.transaction(async (tx) => {
+      const result = await applyStockMovement(tx, {
+        productId: parsed.data.productId,
+        delta: -parsed.data.quantity,
+        type: "sale",
+        referenceType: "order",
+        actorId: user.id,
+        actorName: user.name,
+      });
+      if (!result.ok) return { conflict: result, row: null };
 
-  void recordAudit({
-    entity: "order",
-    entityId: created.id,
-    action: "create",
-    oldValues: null,
-    newValues: snapshot(created),
-  });
+      const [row] = await tx
+        .insert(schema.orders)
+        .values({
+          customerId: parsed.data.customerId,
+          productId: parsed.data.productId,
+          quantity: parsed.data.quantity,
+          unitPrice,
+          total,
+          status: parsed.data.status,
+        })
+        .returning();
+      return { conflict: null, row };
+    });
 
-  return NextResponse.json(created, { status: 201 });
+    if (created.conflict || !created.row) {
+      if (created.conflict?.reason === "not_found") {
+        return NextResponse.json({ error: "Product not found" }, { status: 404 });
+      }
+      return NextResponse.json(
+        {
+          error: `Insufficient stock: only ${created.conflict?.currentStock ?? 0} available, requested ${parsed.data.quantity}`,
+        },
+        { status: 409 },
+      );
+    }
+
+    void recordAudit({
+      entity: "order",
+      entityId: created.row.id,
+      action: "create",
+      oldValues: null,
+      newValues: snapshot(created.row),
+    });
+
+    return NextResponse.json(created.row, { status: 201 });
+  } catch (err) {
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : "Create failed" },
+      { status: 409 },
+    );
+  }
 }

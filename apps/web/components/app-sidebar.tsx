@@ -30,6 +30,10 @@ import {
   KanbanSquare,
   UserCheck,
   CalendarPlus,
+  UserRound,
+  ShoppingCart,
+  Package,
+  Boxes,
   type LucideIcon,
 } from "lucide-react";
 import {
@@ -109,6 +113,13 @@ export const operationsNav: NavItem[] = [
   { title: "Vehicle Registry", url: "/dashboard/cars", icon: CarFront, resource: "cars" },
 ];
 
+export const salesNav: NavItem[] = [
+  { title: "Customers", url: "/dashboard/customers", icon: UserRound, resource: "customers" },
+  { title: "Products", url: "/dashboard/products", icon: Package, resource: "products" },
+  { title: "Inventory", url: "/dashboard/inventory", icon: Boxes, resource: "products" },
+  { title: "Orders", url: "/dashboard/orders", icon: ShoppingCart, resource: "orders" },
+];
+
 export const workNav: NavItem[] = [
   { title: "Projects", url: "/dashboard/work/projects", icon: FolderKanban, resource: "projects" },
   { title: "Task Board", url: "/dashboard/work/tasks", icon: KanbanSquare, resource: "tasks" },
@@ -125,6 +136,7 @@ export const groups: NavGroup[] = [
   { label: "Work Management", items: workNav },
   { label: "Meetings", items: meetingsNav },
   { label: "Operations", items: operationsNav },
+  { label: "Sales", items: salesNav },
 ];
 
 const COLLAPSED_STORAGE_KEY = "office.sidebar.groups";

@@ -46,6 +46,7 @@ const createSchema = z.object({
   description: z.string().optional().nullable(),
   price: z.number().nonnegative(),
   stock: z.number().int().nonnegative().default(0),
+  minStock: z.number().int().nonnegative().default(0),
   status: z.enum(["active", "draft", "archived"]).default("active"),
   category: z.string().optional().nullable(),
 });
